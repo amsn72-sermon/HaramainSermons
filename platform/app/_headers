@@ -23,6 +23,9 @@
 /index.html
   Cache-Control: no-cache
 
+/register.html
+  Cache-Control: no-cache
+
 /initiative.html
   Cache-Control: no-cache
 

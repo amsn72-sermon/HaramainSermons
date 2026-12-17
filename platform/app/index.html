@@ -21,23 +21,6 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.png">
   <link rel="stylesheet" href="/css/app.css?v=65">
-  <!-- صفحةُ التقديم محيَّدة: لا شعارَ في شاشة الإقلاع ولا عنوانَ يدلُّ
-       على الجهة، ولو للحظةٍ قبل تحميل الواجهة (ملاحظة ٥١٤).
-       والعلامةُ تُوضَع هنا قبل أن يُقرأ الجسد، فلا يُرسَم الشعارُ أصلًا -->
-  <script>
-    (function () {
-      window.HS_TITLE = document.title;
-      if (!/^\/register(\/|$)/.test(location.pathname)) return;
-      document.documentElement.setAttribute('data-apply', '1');
-      document.title = 'استمارة التقديم';
-      document.addEventListener('DOMContentLoaded', function () {
-        var d = document.querySelector('#app .boot');
-        if (d) d.remove();
-        var m = document.querySelector('meta[name="description"]');
-        if (m) m.setAttribute('content', 'استمارة التقديم.');
-      });
-    })();
-  </script>
   <script src="/config.js"></script>
   <script type="module" src="/js/main.js?v=65"></script>
 </head>

@@ -117,10 +117,9 @@ export async function register(ctx) {
     native_lang: h('input', { required: true, placeholder: 'لغتُك الأمّ التي نشأتَ عليها' }),
     qualification: h('input', { required: true, placeholder: 'مثال: بكالوريوس — لغات وترجمة' }),
     occupation: h('input', { required: true, placeholder: 'مثال: معلِّم — وزارة التعليم' }),
-    id_type: h('select',
-      h('option', { value: 'national' }, 'هوية وطنية أو إقامة'),
-      h('option', { value: 'passport' }, 'جواز سفر (لمن خارج المملكة)')),
-    national_id: h('input', { inputmode: 'numeric', dir: 'ltr', maxlength: 15, required: true,
+    // ـــ لا يتقدَّم إلّا من يملك هويةً وطنيةً أو إقامة (ملاحظة ٥٢٤)
+    //   فلا خانةَ لنوع الهوية ولا لجواز السفر
+    national_id: h('input', { inputmode: 'numeric', dir: 'ltr', maxlength: 10, required: true,
       placeholder: '1XXXXXXXXX أو 2XXXXXXXXX' }),
     id_photo: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     consent: h('input', { type: 'checkbox' })
@@ -143,12 +142,10 @@ export async function register(ctx) {
     if (!f.native_lang.value.trim()) e.push('اكتب اللغة الأم');
     if (!f.qualification.value.trim()) e.push('اكتب المؤهل العلمي والتخصص');
     if (!f.occupation.value.trim()) e.push('اكتب العمل الحالي وجهته');
-    const nid = f.national_id.value.trim().toUpperCase();
-    if (!nid) e.push('رقم الهوية أو الإقامة أو الجواز بيان أساسي');
-    else if (f.id_type.value === 'passport') {
-      if (!/^[A-Z0-9]{5,15}$/.test(nid)) e.push('رقم الجواز من خمسة إلى خمسة عشر حرفًا ورقمًا');
-    } else if (!/^[12][0-9]{9}$/.test(nid)) {
-      e.push('رقم الهوية أو الإقامة: 10 أرقام تبدأ بـ1 (هوية) أو 2 (إقامة)');
+    const nid = f.national_id.value.trim();
+    if (!nid) e.push('رقمُ الهوية الوطنية أو الإقامة بيانٌ أساسيّ');
+    else if (!/^[12][0-9]{9}$/.test(nid)) {
+      e.push('رقمُ الهوية أو الإقامة: عشرةُ أرقامٍ تبدأ بـ١ (هوية) أو ٢ (إقامة)');
     }
     const img = f.id_photo.files && f.id_photo.files[0];
     if (!img) e.push('أرفِقْ صورةَ الهوية الوطنية أو الإقامة');
@@ -208,8 +205,8 @@ export async function register(ctx) {
           native_lang_text: f.native_lang.value.trim(),
           qualification: f.qualification.value.trim(),
           occupation: f.occupation.value.trim(),
-          national_id: f.national_id.value.trim().toUpperCase(),
-          id_type: f.id_type.value,
+          national_id: f.national_id.value.trim(),
+          id_type: 'national',
           applied_as: 'translator'
         });
         // الجلسةُ قد تُردُّ مع الإنشاء إن لم يُطلَب تأكيدُ البريد
@@ -244,13 +241,13 @@ export async function register(ctx) {
       h('label.field', req('المؤهَّلُ العلميُّ والتخصُّص'), f.qualification),
       h('label.field', req('العملُ الحاليُّ وجهتُه'),
         h('small', 'ومن لا عملَ له فليكتبْ: لا يوجد'), f.occupation),
-      h('label.field', 'نوعُ الهوية', f.id_type),
-      h('label.field', req('رقمُ الهوية أو الإقامة'),
-        h('small', 'بيانٌ أساسيٌّ لا يُعدَّل لاحقًا'), f.national_id)),
+      h('label.field', req('رقمُ الهوية الوطنية أو الإقامة'),
+        h('small', 'عشرةُ أرقام — بيانٌ أساسيٌّ لا يُعدَّل لاحقًا'), f.national_id)),
     h('p.small.muted', 'ولا نسألك كلمةَ مرورٍ الآن: إن قُبل طلبُك أرسلنا إليك '
       + 'رابطًا تُتِمُّ به إجراءاتك وتختار فيه كلمةَ مرورك.'),
     h('label.field', req('صورةُ الهوية الوطنية أو الإقامة'),
-      h('small', 'صورةٌ واضحةٌ للوجه الأمامي — JPG أو PNG أو WebP، خمسةُ ميغابايت على الأكثر'),
+      h('small', 'صورةٌ واضحةٌ للوجه الأمامي من الهوية الوطنية أو الإقامة — '
+        + 'JPG أو PNG أو WebP، خمسةُ ميغابايت على الأكثر'),
       f.id_photo),
     h('label.check.top', f.consent, 'أقرّ بأن جميع المعلومات التي أدخلتها صحيحة، وأتحمّل مسؤولية صحتها.'),
     h('p.small.muted', 'تُستخدم بياناتُك للنظر في طلبك لا غير، ولا يطَّلع على الهوية والإقامة إلّا من يراجع الطلبات.'),
