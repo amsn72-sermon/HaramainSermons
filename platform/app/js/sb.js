@@ -107,6 +107,13 @@ export const auth = {
     const redirect = encodeURIComponent(location.origin + '/login');
     return request(`/auth/v1/signup?redirect_to=${redirect}`, { method: 'POST', body: { email, password, data } });
   },
+  // ـــ جلسةُ الإنشاء إن رُدَّت: يردُّ الخادمُ رمزًا مع التسجيل حين لا
+  //   يُطلَب تأكيدُ البريد، فتُتَّخذ جلسةً ليُرفَع المرفقُ من فوره،
+  //   وإلّا تُرك الأمرُ كما هو (ملاحظة ٥١٦)
+  adopt(d) {
+    if (d && d.access_token) { writeSession(fromTokenResponse(d)); return true; }
+    return false;
+  },
   async signOut() {
     try { if (session) await request('/auth/v1/logout', { method: 'POST' }); } catch { /* الجلسة منتهية أصلًا */ }
     writeSession(null);

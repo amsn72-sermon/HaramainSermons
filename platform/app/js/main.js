@@ -5,7 +5,9 @@ import { state, loadProfile, loadReference, loadPolicyState, loadCircularState, 
 import { staffShell } from './views/shell.js';
 import { start as idleStart, stop as idleStop } from './idle.js';
 
-const DEFAULT_TITLE = document.title;
+// وعنوانُ المنصة الأصليّ: تحفظه الصفحةُ قبل أن تُحيَّد صفحةُ التقديم
+//   عنوانَها، فيعود إليه ما سواها (ملاحظة ٥١٤)
+const DEFAULT_TITLE = window.HS_TITLE || document.title;
 
 const routes = [
   // [النمط، الاستيراد، يتطلب دخولًا، للإدارة فقط]

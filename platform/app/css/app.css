@@ -2438,3 +2438,47 @@ tr.row-off .name-link, tr.row-off > td:first-child b { text-decoration: line-thr
 .notice-bar { border-color: #b4453c; border-inline-start: 4px solid #b4453c;
   background: color-mix(in srgb, #b4453c 8%, transparent); margin-bottom: 16px; }
 .notice-bar b { color: #b4453c; }
+
+/* ـــ صفحةُ التقديم: محيَّدةٌ لا تدلُّ على جهةٍ ولا مشروع (ملاحظة ٥١٤) */
+.topbar.plain { background: var(--ink); border-bottom: 1px solid #b29c6540; }
+.topbar.plain .inner { min-height: 58px; }
+.apply-mark { color: #fff; font-size: 1.05rem; letter-spacing: .01em; }
+.apply-page footer.site { background: var(--ink); }
+.apply-page footer.site .inner { justify-content: center; }
+
+/* ـــ لوحةُ القرآن الجانبية (ملاحظات ٥١٨ و٥١٩ و٥٢٠) */
+.quran-dock { position: fixed; inset-block: 0; inset-inline-start: 0; width: min(420px, 94vw);
+  z-index: 60; display: flex; flex-direction: column; background: var(--card, #fff);
+  border-inline-end: 1px solid var(--line, #d9d2c4); box-shadow: 0 0 28px #0003; }
+.quran-dock .qd-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  background: var(--ink); color: #fff; }
+.quran-dock .qd-head .spacer { flex: 1; }
+.quran-dock .qd-head .btn { color: #fff; border-color: #ffffff40; }
+.quran-dock .qd-tools { padding: 12px 14px; display: grid; gap: 8px;
+  border-bottom: 1px solid var(--line, #d9d2c4); }
+.quran-dock .qd-tools .field.tight { flex: 1 1 100px; }
+.quran-dock .qd-tools .row.wrap { gap: 8px; }
+.quran-dock select, .quran-dock input { width: 100%; }
+.quran-dock .qd-list { flex: 1; overflow: auto; padding: 10px 14px; display: grid; gap: 12px;
+  align-content: start; }
+.quran-dock .qd-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  border-top: 1px solid var(--line, #d9d2c4); }
+.quran-dock .qd-foot .spacer { flex: 1; }
+.qd-aya { border: 1px solid var(--line, #d9d2c4); border-radius: 10px; padding: 10px; }
+.qd-aya-head { gap: 8px; flex-wrap: wrap; }
+.qd-aya-head .check { gap: 8px; align-items: center; }
+.qd-aya-head b { white-space: nowrap; }
+.quran-dock .qd-foot .check { white-space: nowrap; }
+.qd-text { font-family: 'Haramain Uthmani', 'Haramain Naskh', serif; font-size: 1.25rem;
+  line-height: 2.1; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.qd-w { background: none; border: 0; padding: 0 2px; border-radius: 4px; cursor: pointer;
+  font: inherit; color: inherit; }
+.qd-w:hover { background: #bc966126; }
+.qd-w.off { opacity: .35; text-decoration: line-through; }
+.qd-taf summary { cursor: pointer; font-size: .85rem; color: var(--muted, #6b6257); }
+.qd-taf p { font-size: .9rem; margin: 6px 0 0; }
+.qd-tr { font-size: .95rem; margin-top: 6px; padding-top: 6px;
+  border-top: 1px dashed var(--line, #d9d2c4); }
+@media (min-width: 1100px) { body.with-quran-dock .layout { padding-inline-start: min(420px, 94vw); } }
+@media (max-width: 1099px) { .quran-dock { width: 100vw; } }
+@media print { .quran-dock { display: none; } }

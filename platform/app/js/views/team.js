@@ -1331,13 +1331,31 @@ export async function render(ctx, opts = {}) {
     isManager() && h('button.btn.sm.primary', { type: 'button', onclick: addMember }, '＋ إضافة عضو'),
     h('button.btn.sm', { type: 'button', onclick: exportTeam }, 'تصدير البيانات'));
 
+  // بياناتُ التقديم: ما كتبه المتقدِّمُ في استمارته (ملاحظة ٥١٧)
+  const applyLines = v => {
+    if (!v) return null;
+    const rows = [
+      ['الجنسية', v.nationality],
+      ['مدينةُ الإقامة', v.residence],
+      ['اللغةُ الأمّ', v.native_lang_text],
+      ['المؤهَّلُ والتخصُّص', v.qualification],
+      ['العملُ الحاليُّ وجهتُه', v.occupation],
+      ['الجوّال', v.whatsapp]
+    ].filter(([, x]) => x);
+    if (!rows.length) return null;
+    return h('div.small.muted', rows.map(([k, x]) => h('div', `${k}: `, h('span', String(x)))));
+  };
+
   // التسجيلُ الإداريُّ لا يبتّ فيه إلا مديرُ المشروع (ملاحظة ٢٧٠):
   // فمن يُدخل نظيرًا له يستطيع أن يُدخل من يشاء
   const adminJoin = m => privOf[m.id]?.applied_as === 'coordinator';
-  const joinsCard = h('div.card', h('h3', `طلبات التسجيل (${pending.length})`),
+  const joinsCard = h('div.card', h('h3', `طلباتُ التقديم (${pending.length})`),
       pending.length ? h('div.stack', pending.map(m => h('div.row', { style: { borderBottom: '1px solid var(--border)', paddingBottom: '10px' } },
         h('div', { style: { flex: 1, minWidth: '200px' } }, h('b', m.full_name), h('div.small.muted', { dir: 'ltr' }, m.email),
           h('div.small', 'تقدّم بصفة: ', h('b', APPLIED_LABEL[privOf[m.id]?.applied_as] || 'غير محددة')),
+          // ـــ بياناتُ المرحلة الأولى كما كتبها المتقدِّم، تُقرأ في
+          //   البطاقة فلا يُفتَح الملفُّ لكلِّ طلب (ملاحظة ٥١٧)
+          applyLines(privOf[m.id]),
           h('div.small', 'اللغات: ', langsOf(m).map(langName).join('، ') || '—')),
         h('button.btn.sm', { type: 'button', onclick: () => edit(m) }, 'مراجعة الملف'),
         adminJoin(m) && !isManager()
@@ -1351,10 +1369,10 @@ export async function render(ctx, opts = {}) {
         can('delete_member')
           ? h('button.btn.sm.ghost', { type: 'button', title: 'حذفٌ لا يُستدرك',
               onclick: () => removeMember(m) }, 'حذف') : null)))
-        : h('p.muted', 'لا توجد طلبات جديدة.'),
+        : h('p.muted', 'لا توجد طلباتٌ جديدة.'),
       pending.some(adminJoin) && !isManager()
         ? h('p.small.muted', 'ما تقدّم صاحبُه بصفةٍ إدارية يبتّ فيه مديرُ المشروع.') : null,
-      h('p.small.muted', 'رابط التسجيل لمشاركته مع المترجمين: ', h('span', { dir: 'ltr' }, location.origin + '/register')));
+      h('p.small.muted', 'رابطُ التقديم — صفحةٌ محيَّدةٌ لا تدلُّ على الجهة: ', h('span', { dir: 'ltr' }, location.origin + '/register')));
 
   const filtersRow = h('div.grid', { style: { margin: '16px 0' } },
     h('label.field', 'بحث', q), h('label.field', 'اللغة', filterLang), h('label.field', 'الحالة', filterStatus));

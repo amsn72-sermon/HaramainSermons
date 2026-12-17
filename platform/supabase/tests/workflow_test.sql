@@ -10475,3 +10475,76 @@ commit;
 
 do $$ begin raise notice
   'PASS: الآياتُ المجموعةُ في قطعةٍ واحدة تُقابَل بأصلها على مُداها'; end $$;
+
+-- =====================================================================
+-- ٥١٩ — المدرَجُ نصٌّ عاديّ: الحذفُ مباحٌ والتحريفُ مكشوف
+-- =====================================================================
+begin; set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$
+declare v jsonb;
+begin
+  -- أ) ترتيبُ الكلمات: ما كان من الأصل وعلى ترتيبه يمضي
+  if not public.words_in_order('قل الله احد', 'قل هو الله احد') then
+    raise exception 'FAIL: كلماتٌ من الأصل على ترتيبها رُدَّت';
+  end if;
+  if public.words_in_order('قل احد هو', 'قل هو الله احد') then
+    raise exception 'FAIL: تقديمٌ وتأخيرٌ لم يُكشَف';
+  end if;
+  if public.words_in_order('قل هو الرحمن احد', 'قل هو الله احد') then
+    raise exception 'FAIL: كلمةٌ ليست من الأصل لم تُكشَف';
+  end if;
+
+  -- ب) بعضُ الآية يُدرَج فلا يُرَدّ
+  v := public.check_ayat(jsonb_build_array(jsonb_build_object(
+         'ref', '112:1', 'text', '﴿هُوَ ٱللَّهُ أَحَدٌ﴾')), null);
+  if jsonb_array_length(v -> 'bad') <> 0 then
+    raise exception 'FAIL: بعضُ الآية رُدَّ وهو مباح: %', v;
+  end if;
+
+  -- ج) وحذفُ كلمةٍ من وسطها كذلك
+  v := public.check_ayat(jsonb_build_array(jsonb_build_object(
+         'ref', '112:1', 'text', 'قُلْ ٱللَّهُ أَحَدٌ')), null);
+  if jsonb_array_length(v -> 'bad') <> 0 then
+    raise exception 'FAIL: حذفُ كلمةٍ من وسط الآية رُدَّ: %', v;
+  end if;
+
+  -- د) والزيادةُ تُكشَف
+  v := public.check_ayat(jsonb_build_array(jsonb_build_object(
+         'ref', '112:1', 'text', 'قل هو الله احد العظيم')), null);
+  if jsonb_array_length(v -> 'bad') <> 1 then
+    raise exception 'FAIL: زيادةٌ في الآية لم تُكشَف: %', v;
+  end if;
+end $$;
+commit;
+
+do $$ begin raise notice
+  'PASS: المدرَجُ نصٌّ عاديّ — الحذفُ مباحٌ والزيادةُ والتحريفُ مكشوفان'; end $$;
+
+-- =====================================================================
+-- ٥١٧ — بياناتُ استمارة التقديم تُحفَظ وتُقرأ في شاشة الفريق
+-- =====================================================================
+begin; set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$
+declare v_n int;
+begin
+  -- الأعمدةُ الثلاثةُ موجودة
+  select count(*) into v_n from information_schema.columns
+   where table_schema = 'public' and table_name = 'profile_private'
+     and column_name in ('qualification', 'occupation', 'native_lang_text');
+  if v_n <> 3 then raise exception 'FAIL: أعمدةُ بيانات التقديم ناقصة (%)', v_n; end if;
+
+  -- وشاشةُ الفريق تردُّها في مُخرَجها
+  if not exists (
+    select 1 from information_schema.parameters
+     where specific_schema = 'public' and parameter_mode = 'TABLE'
+       and parameter_name = 'qualification'
+       and specific_name like 'team_private%') then
+    raise exception 'FAIL: شاشةُ الفريق لا تردُّ المؤهَّل';
+  end if;
+end $$;
+commit;
+
+do $$ begin raise notice
+  'PASS: بياناتُ استمارة التقديم محفوظةٌ ومقروءة'; end $$;

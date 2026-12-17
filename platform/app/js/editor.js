@@ -33,37 +33,17 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
     'aria-label': label, 'data-placeholder': placeholder, spellcheck: 'true'
   });
   area.innerHTML = sanitize(html);
-  // الآيةُ المدرَجةُ لا تُحرَّر: وسمُ الإغلاق تُسقِطه التنقيةُ عند
-  //   الحفظ، فيُعاد عند كلِّ عرضٍ من صفِّها (ملاحظة ٥٠٠)
-  const lockAyat = () => {
-    area.querySelectorAll('.aya').forEach(el => { el.contentEditable = 'false'; });
+  // ـــ الآيةُ المدرَجةُ نصٌّ عاديّ (ملاحظة ٥١٩)
+  //
+  //   كانت قطعةً مغلقةً عن التحرير حفظًا لحروفها، فكان المترجمُ لا
+  //   يحذف منها كلمةً ولا يلوِّنها ولا ينقلها، وكان المؤشِّرُ يتعثَّر
+  //   بحافّتها. فصارت نصًّا عاديًّا كسائر المتن: صفُّها ومرجعُها
+  //   باقيان، فتُقابَل بأصلها عند الحفظ — الحذفُ مباحٌ والتحريفُ
+  //   مكشوف — والتحريرُ مفتوحٌ بلا قيد.
+  const unlockAyat = () => {
+    area.querySelectorAll('.aya[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
   };
-  lockAyat();
-  // والنقرُ على الآية يضع المؤشِّرَ بعدها لا داخلَها، فيُستأنَف الكلامُ
-  //   في سطرها وتعمل أزرارُ المحاذاة على فقرتها (ملاحظتا ٨ و٩)
-  const caretAfter = node => {
-    try {
-      // المؤشِّرُ يُوضَع داخلَ عقدةٍ نصّيّةٍ بعد القطعة المغلقة، لا بعدها
-      //   عنصريًّا: المتصفِّحُ لا يقبل الكتابةَ ولا التنسيقَ إن كان
-      //   الاختيارُ على حافّة عنصرٍ غيرِ محرَّر (ملاحظتا ٨ و٩)
-      let next = node.nextSibling;
-      if (!next || next.nodeType !== 3) {
-        next = document.createTextNode('\u00A0');
-        node.after(next);
-      }
-      const r = document.createRange();
-      r.setStart(next, next.nodeValue.length);
-      r.collapse(true);
-      const sel = getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-    } catch { /* لا يُعطَّل التحريرُ إن تعذَّر الوضع */ }
-  };
-  area.addEventListener('click', ev => {
-    if (readOnly) return;
-    const a = ev.target && ev.target.closest ? ev.target.closest('.aya') : null;
-    if (a && area.contains(a)) { caretAfter(a); area.focus(); }
-  });
+  unlockAyat();
   const { page, body, num } = plain ? { page: area, body: area, num: null } : letterheadPage(top, area);
   const pages = h('span.small.muted.pages-est');
   const changed = () => { updatePages(); onChange && onChange(); };
@@ -209,51 +189,12 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
     changed();
   }
 
-  // ـــ أزرارُ التنسيق تتحكَّم في الآية المدرَجة كما تتحكَّم في سائر
-  //   النصّ (ملاحظة ٩ المستأنَفة)
+  // ـــ أزرارُ التنسيق لم تعُدْ تحتاج استثناءً للآية (ملاحظة ٥١٩)
   //
-  //   الآيةُ قطعةٌ مغلقةٌ عن التحرير حفظًا لحروفها، وأوامرُ المتصفِّح
-  //   لا تنفذ إليها، فكان الزرُّ يُضغَط ولا يقع أثرُه. فصارت هيئتُها
-  //   تُكتَب عليها هنا مباشرة: الغلظُ والميلُ والتسطيرُ والشطبُ واللونُ
-  //   والتظليل. ونصُّها لا يُمَسُّ بحال، فالمقابلةُ في الخادم باقيةٌ
-  //   على أصله.
-  const ayasInSelection = () => {
-    const all = [...area.querySelectorAll('.aya')];
-    if (!all.length) return [];
-    const sel = getSelection();
-    const r = (sel && sel.rangeCount && area.contains(sel.anchorNode))
-      ? sel.getRangeAt(0)
-      : (lastRange && area.contains(lastRange.startContainer) ? lastRange : null);
-    if (!r) return [];
-    if (!r.collapsed) return all.filter(el => { try { return r.intersectsNode(el); } catch { return false; } });
-    // والمؤشِّرُ الملاصقُ لآيةٍ يُعَدُّ اختيارًا لها: فالنقرُ عليها يضعه بعدها
-    const n = r.startContainer;
-    const prev = n.nodeType === 3
-      ? (r.startOffset === 0 ? n.previousSibling
-         : (/^[\s\u00A0]*$/.test(n.nodeValue.slice(0, r.startOffset)) ? n.previousSibling : null))
-      : n.childNodes[r.startOffset - 1];
-    const el = prev && prev.nodeType === 1 && prev.classList && prev.classList.contains('aya')
-      ? prev : null;
-    return el ? [el] : [];
-  };
-
-  // يُبدَّل بين قيمتين، ويُرَدُّ هل وقع الأثرُ على آية
-  const styleAya = (prop, on, off) => {
-    const list = ayasInSelection();
-    if (!list.length) return false;
-    const cur = list[0].style[prop];
-    const next = (cur === on) ? off : on;
-    list.forEach(el => { el.style[prop] = next; });
-    changed();
-    return true;
-  };
-  const setAya = (prop, v) => {
-    const list = ayasInSelection();
-    if (!list.length) return false;
-    list.forEach(el => { el.style[prop] = v; });
-    changed();
-    return true;
-  };
+  //   كانت الآيةُ قطعةً مغلقةً لا تنفذ إليها أوامرُ المتصفِّح، فكانت
+  //   هيئتُها تُكتَب عليها هنا بأيدينا، فتقع على الآية كلِّها ولو أراد
+  //   المترجمُ كلمةً. وقد صارت نصًّا عاديًّا، فعادت الأزرارُ تعمل على
+  //   المحدَّد وحدَه كما تعمل في سائر المتن.
 
   function insertTable(spec) {
     const [r, c] = spec.split('x').map(Number);
@@ -264,25 +205,46 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
   const btn = (text, title, fn, cls) => h('button', { type: 'button', title, 'aria-label': title, class: cls, onmousedown: e => e.preventDefault(), onclick: fn }, text);
   const sel = (title, options, fn) => h('select', { 'aria-label': title, title, onchange: e => { fn(e.target.value); e.target.selectedIndex = 0; } },
     options.map(([v, t]) => h('option', { value: v }, t)));
-  // الآيةُ تُدرَج مغلقةً لا تُحرَّر، ويُفتَح تحتها سطرُ ترجمتها (ملاحظة ٥٠٠)
-  async function insertAya() {
+  // ـــ الإدراجُ في الموضع المحدَّد قبل فتح اللوحة (ملاحظة ٥١٩)
+  //
+  //   كانت الآيةُ تُدرَج أحيانًا في أوّل الخطبة لا حيث وضع المترجمُ
+  //   مؤشِّرَه: اللوحةُ تأخذ التركيزَ فيضيع الاختيارُ من الورقة. فصار
+  //   آخرُ موضعٍ للمؤشِّر في الورقة محفوظًا، ويُستردُّ قبل الإدراج
+  //   دائمًا. وإن لم يكن للمترجم موضعٌ بعدُ أُدرِج في آخر الورقة لا في
+  //   أوّلها، فذلك أقربُ إلى قصده.
+  function insertHere(html) {
+    if (readOnly || !html) return;
     try {
-      const m = await import('./quran.js');
-      const html = await m.ayaPick(lang);
-      if (!html) return;
-      // ـــ علامةٌ تُدرَج مع الآية ليُوضَع المؤشِّرُ بعدها (ملاحظة ٨)
+      if (!(lastRange && area.contains(lastRange.startContainer))) {
+        // لا موضعَ محفوظ: يُوضَع المؤشِّرُ في آخر الورقة
+        ensureBlocks();
+        const r = document.createRange();
+        r.selectNodeContents(area);
+        r.collapse(false);
+        lastRange = r;
+      }
+      area.focus();
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(lastRange);
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('insertHTML', false, sanitize(html) + '<span data-ayac="1"></span>');
+      // ـــ العلامةُ تعود إلى فقرتها (ملاحظة ٥١٩)
       //
-      //   الآيةُ قطعةٌ مغلقةٌ عن التحرير، والمتصفِّحُ بعد الإدراج يترك
-      //   المؤشِّرَ داخلَها أو عند حافّتها، فلا يُكتَب بعدها ولا تعمل
-      //   أزرارُ المحاذاة لأنَّ الاختيارَ ليس في فقرةٍ محرَّرة. فتُدرَج
-      //   معها علامةٌ، ثمَّ تُستبدَل بفراغٍ ويُوضَع المؤشِّرُ بعده، فيصير
-      //   الاستئنافُ في سطرها كما يُستأنَف بعد أيِّ كلمة.
-      cmd('insertHTML', html + '<span data-ayac="1"></span>');
+      //   المتصفِّحُ يُخرِج القطعةَ الفارغةَ الأخيرةَ من الفقرة فيضعها
+      //   أختًا لها، فإن لُفَّت بعد ذلك صارت فقرةً جديدةً ووقع المؤشِّرُ
+      //   في سطرٍ غيرِ سطر الآية. فتُردُّ إلى آخر الفقرة التي أُدرجت
+      //   فيها قبل كلِّ شيء.
+      let mark = area.querySelector('[data-ayac]');
+      if (mark && mark.parentNode === area) {
+        const prev = mark.previousElementSibling;
+        if (prev && prev.matches(BLOCKS)) prev.append(mark);
+      }
       // وقد يُخرِج المتصفِّحُ المُدرَجَ من فقرته عند الإدراج، فيُعاد لفُّ
       //   ما ليس في فقرةٍ قبل وضع المؤشِّر
       ensureBlocks();
-      lockAyat();
-      const mark = area.querySelector('[data-ayac]');
+      unlockAyat();
+      mark = area.querySelector('[data-ayac]');
       if (mark) {
         const space = document.createTextNode('\u00A0');
         mark.replaceWith(space);
@@ -290,13 +252,21 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
           const r = document.createRange();
           r.setStart(space, space.nodeValue.length);
           r.collapse(true);
-          const sel = getSelection();
-          sel.removeAllRanges();
-          sel.addRange(r);
+          const s2 = getSelection();
+          s2.removeAllRanges();
+          s2.addRange(r);
+          lastRange = r.cloneRange();
         } catch { /* متصفِّحٌ لم يقبل الوضع: يبقى المؤشِّرُ حيث تركه */ }
       }
-      area.focus();
       changed();
+    } catch (e) { toast(e.message, 'bad'); }
+  }
+
+  // لوحةُ القرآن: الآيةُ وتفسيرُها وترجمتُها، ومنها يُدرِج ما يشاء
+  async function openQuran() {
+    try {
+      const m = await import('./quran.js');
+      await m.quranPanel({ lang, onInsert: insertHere });
     } catch (e) { toast(e.message, 'bad'); }
   }
 
@@ -308,18 +278,18 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
     //   وحدَها — أربعَ عشرةَ نقطةً بتباعد ١٫٩ — فلا تختلف ورقةٌ عن ورقة
     //   (ملاحظة ٤٩٩). ويبقى للمترجم نوعُ الفقرة: متنٌ أو عنوان
     sel('نوع الفقرة', [['', 'الفقرة'], ['p', 'نص عادي'], ['h2', 'عنوان رئيسي'], ['h3', 'عنوان فرعي'], ['blockquote', 'اقتباس']], v => v && cmd('formatBlock', v)),
-    // ـــ إدراجُ الآية بالرسم العثمانيِّ من مصحف المنصة (ملاحظة ٥٠٠)
-    btn('﴿آية﴾', 'إدراجُ آيةٍ بالرسم العثماني', () => insertAya()),
+    // ـــ لوحةُ القرآن: آيةٌ وتفسيرٌ وترجمةٌ معتمَدة (ملاحظة ٥١٨)
+    btn('﴿القرآن﴾', 'لوحةُ القرآن: الآيةُ وتفسيرُها وترجمتُها', () => openQuran()),
     sep(),
-    btn('B', 'عريض (Ctrl+B)', () => { if (!styleAya('fontWeight', '700', '400')) cmd('bold'); }, 'b'),
-    btn('I', 'مائل (Ctrl+I)', () => { if (!styleAya('fontStyle', 'italic', 'normal')) cmd('italic'); }, 'i'),
-    btn('U', 'تسطير (Ctrl+U)', () => { if (!styleAya('textDecoration', 'underline', 'none')) cmd('underline'); }, 'u'),
-    btn('S', 'شطب', () => { if (!styleAya('textDecoration', 'line-through', 'none')) cmd('strikeThrough'); }, 's'),
+    btn('B', 'عريض (Ctrl+B)', () => cmd('bold'), 'b'),
+    btn('I', 'مائل (Ctrl+I)', () => cmd('italic'), 'i'),
+    btn('U', 'تسطير (Ctrl+U)', () => cmd('underline'), 'u'),
+    btn('S', 'شطب', () => cmd('strikeThrough'), 's'),
     btn('x²', 'نص علوي', () => cmd('superscript')),
     btn('x₂', 'نص سفلي', () => cmd('subscript')),
-    color('لون النص', '#bc9661', v => { if (!setAya('color', v)) cmd('foreColor', v); }),
-    color('تظليل', '#fff3b0', v => { if (!setAya('backgroundColor', v)) cmd('hiliteColor', v); }),
-    btn('⌧', 'إزالة التظليل', () => { if (!setAya('backgroundColor', 'transparent')) clearHighlight(); }),
+    color('لون النص', '#bc9661', v => cmd('foreColor', v)),
+    color('تظليل', '#fff3b0', v => cmd('hiliteColor', v)),
+    btn('⌧', 'إزالة التظليل', () => clearHighlight()),
     sep(),
     btn('⇥', 'محاذاة لليمين', () => align('right')),
     btn('≡', 'توسيط', () => align('center')),
@@ -334,12 +304,7 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
     sep(),
     btn('↶', 'تراجع (Ctrl+Z)', () => cmd('undo')),
     btn('↷', 'إعادة (Ctrl+Y)', () => cmd('redo')),
-    btn('⌫', 'مسح التنسيق', () => {
-      // ومسحُ التنسيق عن الآية يُعيدها إلى هيئتها المقرَّرة في الكليشة
-      const list = ayasInSelection();
-      if (list.length) { list.forEach(el => el.removeAttribute('style')); changed(); }
-      else cmd('removeFormat');
-    }),
+    btn('⌫', 'مسح التنسيق', () => cmd('removeFormat')),
     btn(dir === 'rtl' ? 'ع←' : '→A', 'تبديل اتجاه الفقرة', e => {
       const blocks = selectedBlocks();
       const target = blocks.length ? blocks : [area];
@@ -385,7 +350,7 @@ export function createEditor({ html = '', dir = 'rtl', placeholder = 'اكتب �
   return {
     el, page, tools: readOnly ? null : tools,
     get html() { return sanitize(area.innerHTML); },
-    set html(v) { area.innerHTML = sanitize(v); lockAyat(); updatePages(); },
+    set html(v) { area.innerHTML = sanitize(v); unlockAyat(); updatePages(); },
     get text() { return (area.textContent || '').trim(); },
     focus() { area.focus(); }
   };

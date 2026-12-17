@@ -250,3 +250,34 @@ sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -v lang=en -v
 ```
 sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -c "select lang, title, ayat from public.quran_tr_editions order by lang;"
 ```
+
+## ١٠. التفسيرُ الميسَّر (ملاحظة ٥١٨)
+
+تعرض لوحةُ القرآن في شاشة العمل الآيةَ بالرسم العثمانيّ، وتحتها التفسيرُ الميسَّر،
+وترجمتُها المعتمَدةُ باللغة التي يختارها المترجم. والتفسيرُ يُحمَّل مرّةً واحدةً
+كما حُمِّلت الترجمات: ملفٌّ كلُّ سطرٍ فيه `سورة|آية|النص`.
+
+انقلِ الملفَّ وسكربتَ التحميل إلى الخادم:
+
+```
+scp quran-tafsir.txt load-quran-tafsir.sql ubuntu@haramain-api-2:/tmp/
+```
+
+ثمَّ على الخادم:
+
+```
+sudo docker cp /tmp/quran-tafsir.txt supabase-db:/tmp/tafsir.txt && sudo docker cp /tmp/load-quran-tafsir.sql supabase-db:/tmp/load-tafsir.sql
+```
+
+```
+sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -v title='التفسير الميسَّر' -v source='المصدر' -f /tmp/load-tafsir.sql
+```
+
+وللتحقُّق ممّا حُمِّل:
+
+```
+sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -c "select title, source, ayat from public.quran_tafsir_edition;"
+```
+
+وما لم يُحمَّل التفسيرُ بقيت اللوحةُ تعمل بالآية وترجمتها، ويُكتَب فيها أنَّ
+التفسيرَ لم يُحمَّل بعد.

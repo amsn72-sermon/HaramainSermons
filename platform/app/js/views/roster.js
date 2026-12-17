@@ -45,16 +45,20 @@ export async function render(ctx) {
     }
 
     const rows = Array.isArray(v.rows) ? v.rows : [];
+    // ـــ كشفُ تعميمٍ أم كشفُ ميثاق؟ البابان واحدٌ في الحفظ والفتح،
+    //   ويختلف العرضُ: التعميمُ فيه الاطّلاعُ والاسمُ الموقَّعُ به،
+    //   والميثاقُ فيه الهويةُ والفريقُ والمدينة (ملاحظة ٥٢٢)
+    const isCirc = v.policy_key === 'circular';
     const stateOf = r => (r.signed ? h('span.badge.ok', 'وقَّع')
       : r.prev ? h('span.badge.warn', `وقَّع النسخة ${r.version || '—'}`)
         : h('span.badge.bad', 'لم يوقِّعْ'));
 
     fill(out,
       h('div.card.stack',
-        h('h2', v.title || 'كشفُ التوقيع على الميثاق'),
+        h('h2', v.title || (isCirc ? 'كشفُ التوقيع بالعلم' : 'كشفُ التوقيع على الميثاق')),
         h('p.small.muted',
-          [v.band, v.city ? (CITY[v.city] || v.city) : '', `النسخة ${v.version}`]
-            .filter(Boolean).join(' — ')),
+          [v.band, v.city ? (CITY[v.city] || v.city) : '',
+            isCirc ? '' : `النسخة ${v.version}`].filter(Boolean).join(' — ')),
         h('p.small.muted', `طُبع في ${fmtDateTime(v.created_at)}`
           + (v.created_by ? ` بيد ${v.created_by}` : '')
           + ` — ${AR(v.n_rows)} عضوًا، وقَّع منهم ${AR(v.n_signed)}.`),
@@ -63,23 +67,35 @@ export async function render(ctx) {
       h('div.card.stack',
         h('h3', `أهلُ الكشف (${AR(rows.length)})`),
         h('div.table-wrap', h('table.responsive',
-          h('thead', h('tr', ['م', 'العضو', 'رقمُ الهوية', 'الفريق', 'المدينة',
-            'الحال', 'تاريخُ التوقيع', 'رمزُ الوثيقة'].map(t => h('th', t)))),
+          h('thead', h('tr', (isCirc
+            ? ['م', 'العضو', 'الدور', 'الاطّلاع', 'الحال', 'تاريخُ التوقيع',
+               'الاسمُ الموقَّعُ به']
+            : ['م', 'العضو', 'رقمُ الهوية', 'الفريق', 'المدينة',
+               'الحال', 'تاريخُ التوقيع', 'رمزُ الوثيقة']).map(t => h('th', t)))),
           h('tbody', rows.map((r, i) => h('tr',
             h('td', { 'data-label': 'م' }, AR(i + 1)),
             h('td', { 'data-label': 'العضو' }, h('b', r.name || '—'),
               r.member_no ? h('div.small.muted', String(r.member_no)) : null),
-            h('td', { 'data-label': 'رقمُ الهوية', dir: 'ltr' }, r.national_id || '—'),
-            h('td', { 'data-label': 'الفريق' }, r.track || '—'),
-            h('td', { 'data-label': 'المدينة' }, r.city ? (CITY[r.city] || r.city) : '—'),
+            isCirc
+              ? h('td', { 'data-label': 'الدور' }, r.role || '—')
+              : h('td', { 'data-label': 'رقمُ الهوية', dir: 'ltr' }, r.national_id || '—'),
+            isCirc
+              ? h('td', { 'data-label': 'الاطّلاع' },
+                  r.read_at ? fmtDateTime(r.read_at) : h('span.muted', 'لم يفتحها'))
+              : h('td', { 'data-label': 'الفريق' }, r.track || '—'),
+            isCirc ? null
+              : h('td', { 'data-label': 'المدينة' }, r.city ? (CITY[r.city] || r.city) : '—'),
             h('td', { 'data-label': 'الحال' }, stateOf(r)),
             h('td', { 'data-label': 'التاريخ' },
               r.accepted_at ? fmtDateTime(r.accepted_at) : '—'),
-            h('td', { 'data-label': 'الرمز', dir: 'ltr', class: 'mono' },
-              r.proof_code || '—')))))) ),
+            isCirc
+              ? h('td', { 'data-label': 'الاسمُ الموقَّعُ به' }, r.signed_name || '—')
+              : h('td', { 'data-label': 'الرمز', dir: 'ltr', class: 'mono' },
+                  r.proof_code || '—')))))) ),
 
       v.doc_text ? h('details.cd-more',
-        h('summary', `نصُّ الميثاق الذي وُقِّع عليه — النسخة ${v.version}`),
+        h('summary', isCirc ? 'نصُّ الرسالة التي وُقِّع عليها بالعلم'
+          : `نصُّ الميثاق الذي وُقِّع عليه — النسخة ${v.version}`),
         h('div.card', h('pre.policy-text', v.doc_text))) : null,
 
       isManager() ? logBox(code) : null);

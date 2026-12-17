@@ -176,9 +176,27 @@ export function loading(text = 'جارٍ التحميل…') { return h('div.emp
 export function emptyState(title, text, action) { return h('div.empty', h('b', title), text && h('span', text), action && h('div', { style: { marginTop: '12px' } }, action)); }
 
 // يمنع النقر المزدوج على زر أثناء تنفيذ عملية
+// ـــ الزرُّ المشغول: يُحفَظ ما فيه كما هو ثمَّ يُعاد (ملاحظة ٥١٣)
+//
+//   كان يُحفَظ نصُّ الزرِّ وحدَه ويُعاد نصًّا، فكان كلُّ زرٍّ فيه عنصرٌ
+//   داخليٌّ — شارةُ عددٍ أو أيقونةٌ أو نقطةُ حالٍ — يخرج من العملية
+//   نصًّا أصلعَ قد ذهبت عناصرُه. فصار المحفوظُ عقدَ الزرِّ نفسَها،
+//   تُنزَع ثمَّ تُردُّ بأعيانها، فلا يفقد الزرُّ شيئًا من بنائه.
 export async function busy(btn, fn) {
-  if (btn.disabled) return;
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = '…';
-  try { return await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+  if (!btn || btn.disabled) return;
+  const kept = [...btn.childNodes];
+  const w = btn.getBoundingClientRect ? btn.getBoundingClientRect().width : 0;
+  // ويثبت عرضُه ما دام مشغولًا، فلا يقفز الشريطُ تحت يد العضو
+  const prevMin = btn.style.minWidth;
+  if (w > 0) btn.style.minWidth = `${Math.round(w)}px`;
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  btn.replaceChildren(document.createTextNode('…'));
+  try { return await fn(); }
+  finally {
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    btn.style.minWidth = prevMin;
+    btn.replaceChildren(...kept);
+  }
 }

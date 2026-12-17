@@ -5,6 +5,15 @@ import { state, isAdmin, isManager, ROLE_LABEL, loadCircularState } from '../sto
 import { pdfViewer } from '../pdfview.js';
 import { signaturePad, signatureImg } from '../signature.js';
 
+// ـــ المرسِلُ واحدٌ دائمًا: «إدارةُ المشروع» (ملاحظة ٥٢١)
+//
+//   كانت الرسالةُ تُنسَب إلى من كتبها باسمه، فيقرأ العضوُ اسمَ منسِّقٍ
+//   بعينه فيحسبها رأيًا شخصيًّا أو يراجعه فيها. والتعميمُ من الإدارة
+//   لا من الأفراد، فصار المرسِلُ في كلِّ عرضٍ «إدارةَ المشروع». ومن
+//   كتبها محفوظٌ في القاعدة كما هو، ويراه الإداريُّ في كشف الرسالة
+//   للمساءلة لا غير.
+export const SENDER = 'إدارةُ المشروع';
+
 export const KIND_LABEL = {
   notice: 'تعميم', directive: 'توجيه', warning: 'تحذير', invitation: 'دعوة'
 };
@@ -130,7 +139,7 @@ function readerCard(c, mine, onDone) {
   return h('div.stack',
     h('div.row',
       h('span.badge', { class: KIND_CLASS[c.kind] || '' }, KIND_LABEL[c.kind] || 'تعميم'),
-      h('span.small.muted', `${c.sender?.full_name || ''} — ${fmtDateTime(c.sent_at)}`)),
+      h('span.small.muted', `${SENDER} — ${fmtDateTime(c.sent_at)}`)),
     body,
     signed
       ? h('div.policy-state.signed', `وقّعتَ بالعلم باسم «${mine.signed_name}» في ${fmtDateTime(mine.acked_at)}`)
@@ -228,18 +237,29 @@ export async function render(ctx) {
           h('div.pay-cell', h('span', 'وقّعوا'), h('b', String(signed.length))),
           h('div.pay-cell', { class: waiting.length ? 'warn' : '' },
             h('span', 'لم يوقّعوا'), h('b', String(waiting.length)))),
-        h('p.small.muted', `أرسلها ${c.sender?.full_name || '—'} — ${fmtDateTime(c.sent_at)}`
+        h('p.small.muted', `أرسلتها ${SENDER} — ${fmtDateTime(c.sent_at)}`
           + (c.edited_at ? ` · عُدّلت ${fmtDateTime(c.edited_at)}` : '')
           + (c.reminded_at ? ` · آخر تذكير ${fmtDateTime(c.reminded_at)}` : '')),
+        h('p.small.muted', `كتبها: ${c.sender?.full_name || '—'} — ولا يظهر اسمُه للأعضاء.`),
         roster.length ? h('div.stack',
           h('h3', `الكشف (${roster.length})`),
           h('p.small.muted', 'الموقِّعون بأسمائهم أوّلًا، ثمَّ من لم يوقِّع بعد.'),
           tableOf(roster)) : null),
       buttons: [
-        { label: 'تصدير الكشف', value: 'export' },
+        // ـــ الكشفُ المطبوعُ على الكليشة وفي رأسه باركودٌ يفتحه
+        //   (ملاحظة ٥٢٢)
+        { label: 'طباعةُ الكشف بباركوده', value: 'print' },
+        { label: 'تصديرُ جدولٍ مجرَّد', value: 'export' },
         { label: 'إغلاق', value: null }
       ]
     });
+    if (v === 'print') {
+      try {
+        const { printCircRoster } = await import('../circroster.js');
+        await printCircRoster(c, list, { kindLabel: KIND_LABEL[c.kind] || 'تعميم' });
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
     if (v !== 'export') return;
 
     const sheet = [['العضو', 'الدور', 'الاطّلاع', 'التوقيع بالعلم', 'الاسم الموقَّع به'],
@@ -595,7 +615,7 @@ export async function render(ctx) {
           : c.require_ack ? h('span.badge.warn', 'بانتظار توقيعك') : h('span.badge', 'للعلم'))),
       h('div.circ-meta.small.muted',
         h('span', '🕔 ' + fmtDateTime(c.sent_at)),
-        h('span', '✎ ' + (c.sender?.full_name || '—')),
+        h('span', '✎ ' + SENDER),
         h('span', '👥 ' + (AUDIENCE_LABEL[c.audience] || c.audience || '—')),
         c.pdf_path ? h('span', '📎 مرفق PDF') : null,
         c.edited_at ? h('span', 'عُدّلت ' + fmtDateTime(c.edited_at)) : null,

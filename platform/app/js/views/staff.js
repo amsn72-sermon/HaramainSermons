@@ -141,9 +141,9 @@ function registrationCard(ctx0) {
 
     const set = (on, btn) => busy(btn, async () => {
       if (!isManager()) return toast('فتح التسجيل وإغلاقه لمدير المشروع.', 'bad');
-      if (!on && !await confirm('إغلاق التسجيل',
+      if (!on && !await confirm('إغلاقُ بابِ التقديم',
         'يُغلق باب التسجيل، فلا يُنشأ حساب جديد حتى تفتحه — ولك أن تُنشئ الحسابات يدويًّا في كل حال. متابعة؟',
-        'إغلاق التسجيل')) return;
+        'إغلاقُ بابِ التقديم')) return;
       try {
         await db.rpc('set_registration', { p_open: on, p_hours: on && hours.value ? Number(hours.value) : null });
         toast(on ? 'فُتح باب التسجيل.' : 'أُغلق باب التسجيل.', 'ok');
@@ -151,25 +151,25 @@ function registrationCard(ctx0) {
       } catch (err) { toast(err.message, 'bad'); }
     });
 
-    const openBtn = h('button.btn.sm.primary', { type: 'button' }, open ? 'تمديد المدة' : 'فتح التسجيل');
+    const openBtn = h('button.btn.sm.primary', { type: 'button' }, open ? 'تمديد المدة' : 'فتحُ بابِ التقديم');
     openBtn.onclick = e => set(true, e.currentTarget);
-    const closeBtn = h('button.btn.sm.danger', { type: 'button' }, 'إغلاق التسجيل');
+    const closeBtn = h('button.btn.sm.danger', { type: 'button' }, 'إغلاقُ بابِ التقديم');
     closeBtn.onclick = e => set(false, e.currentTarget);
-    const copy = h('button.btn.xs', { type: 'button' }, '⧉ نسخ رابط التسجيل');
+    const copy = h('button.btn.xs', { type: 'button' }, '⧉ نسخُ رابط التقديم');
     copy.onclick = () => navigator.clipboard.writeText(url)
       .then(() => toast('نُسخ رابط التسجيل.', 'ok')).catch(() => toast('انسخه من شريط العنوان.', 'bad'));
 
     fill(card, 
-      h('div.row.between', h('h3', 'باب التسجيل في المنصة'),
+      h('div.row.between', h('h3', 'بابُ التقديم في المنصة'),
         h('span.badge', { class: open ? 'ok' : 'bad' }, open ? 'مفتوح' : 'مغلق')),
-      h('p.small.muted', 'الأصلُ إغلاقُ التسجيل. افتحْه مدةً معلومةً حتى يُسجِّل من دُعي، ثم يُغلَق بنفسه.'),
+      h('p.small.muted', 'افتحِ البابَ مدةً معلومةً ليتقدَّم الناس، ثم يُغلَق بنفسه. وصفحةُ التقديم محيَّدةٌ لا تدلُّ على الجهة ولا على المشروع، فلا يُعلَم موضعُ العمل إلّا بعد القبول.'),
       open && leftText
         ? h('p.small', 'يُغلق تلقائيًّا بعد ', h('b', leftText), ' — في ', fmtDateTime(st.closes_at), '.')
         : open ? h('p.small.warn', 'مفتوح بلا مدة — يبقى حتى تغلقه بنفسك.') : null,
       isManager()
         ? h('div.row.wrap', h('label.field', 'مدة الفتح', hours), openBtn, open ? closeBtn : null)
         : h('p.small.muted', 'فتح التسجيل وإغلاقه بيد مدير المشروع.'),
-      h('p.small.muted', 'رابط التسجيل: ', h('span', { dir: 'ltr' }, url), ' ', copy));
+      h('p.small.muted', 'رابطُ التقديم: ', h('span', { dir: 'ltr' }, url), ' ', copy));
   };
   paint();
   return card;

@@ -2,6 +2,7 @@ import { h, toast, busy, dialog, req } from '../ui.js';
 import { auth, db, storage } from '../sb.js';
 import { state, loadProfile, STATUS_LABEL } from '../store.js';
 import { brand, themeToggle, footer } from './shell.js';
+import { NATIONALITIES } from '../nationalities.js';
 
 function frame(...children) {
   return h('div',
@@ -11,6 +12,26 @@ function frame(...children) {
       themeToggle())),
     h('main#main.auth-wrap', children),
     footer());
+}
+
+// ـــ إطارُ صفحة التقديم: محيَّدٌ لا يدلُّ على جهةٍ ولا على مشروع
+//   (ملاحظة ٥١٤)
+//
+//   المتقدِّمون كثيرون، ولا يُعلَم موضعُ عملِ الواحد منهم إلّا بعد
+//   النظر في طلبه، فلا يُشعَر أحدٌ بالقبول بمجرَّد فتحه الصفحة. فلا
+//   شعارَ في ترويستها ولا اسمَ هيئةٍ ولا اسمَ مشروع، ولا زرَّ «عن
+//   المنصة»، ولا تذييلَ باسم الجهة. وعنوانُ التبويب كذلك محيَّد.
+//   والرابطُ باقٍ كما هو: لا يدلُّ على الجهة، وبياناتُ المقبول تبقى
+//   في مكانها فلا تُنقَل.
+const APPLY_TITLE = 'استمارةُ التقديم';
+function applyFrame(...children) {
+  try { document.title = APPLY_TITLE; } catch { /* */ }
+  return h('div.apply-page',
+    h('header.topbar.plain', h('div.inner',
+      h('b.apply-mark', APPLY_TITLE), h('div.spacer'), themeToggle())),
+    h('main#main.auth-wrap', children),
+    h('footer.site', h('div.inner', h('span.small.muted',
+      'تُستخدم البياناتُ للنظر في الطلب لا غير.'))));
 }
 const errorsBox = () => h('div.form-errors', { hidden: true, role: 'alert' });
 function showErrors(box, list) {
@@ -42,7 +63,7 @@ export async function login(ctx) {
     h('label.field', 'البريد الإلكتروني', email),
     h('label.field', 'كلمة المرور', password),
     submit,
-    h('div.row', h('a', { href: '/register' }, 'التسجيل في فريق الترجمة'), h('span.muted', '·'),
+    h('div.row', h('a', { href: '/register' }, 'تقديمُ طلبٍ جديد'), h('span.muted', '·'),
       h('a', { href: '#', onclick: async e => {
         e.preventDefault();
         // نافذة مستقلة لكتابة البريد ثم الإرسال (ملاحظة ٦٤)
@@ -74,56 +95,56 @@ export async function register(ctx) {
   const reg = await db.rpc('registration_state').then(r => (Array.isArray(r) ? r[0] : r) || {})
     .catch(() => ({ open: true }));
   if (reg.open === false) {
-    return frame(h('div.card.auth-card.stack',
-      h('h2', 'التسجيل مغلق حاليًّا'),
-      h('p', reg.note || 'باب التسجيل في المنصة مغلق في الوقت الحالي. '
-        + 'إن كنت مدعوًّا للانضمام إلى فريق الترجمة فراجع منسق المشروع، '
-        + 'فيُفتح لك أو يُنشأ حسابك مباشرة.'),
-      h('div.row', h('a.btn', { href: '/login' }, 'لديك حساب؟ الدخول'),
-        h('a.btn.ghost', { href: '/about' }, 'عن المنصة'))));
+    // والبطاقةُ محيَّدةٌ كالصفحة: لا اسمَ جهةٍ ولا مشروعٍ ولا زرَّ
+    //   «عن المنصة» (ملاحظتا ٥١٤ و٥١٥)
+    return applyFrame(h('div.card.auth-card.stack',
+      h('h2', 'بابُ التقديم مغلقٌ حاليًّا'),
+      h('p', reg.note || 'بابُ التقديم مغلقٌ في الوقت الحالي، فلا تُستقبَل طلباتٌ جديدة. '
+        + 'ويُفتَح حين تُطلَب دفعةٌ جديدة، فعاودِ الزيارةَ بعد حين.'),
+      h('div.row', h('a.btn', { href: '/login' }, 'لديك حساب؟ الدخول'))));
   }
 
   const f = {
-    full_name: h('input', { autocomplete: 'name', required: true }),
+    full_name: h('input', { autocomplete: 'name', required: true,
+      placeholder: 'الاسم الأول واسم الأب واسم العائلة' }),
+    nationality: h('input', { list: 'ap-nat', autocomplete: 'off', required: true,
+      placeholder: 'مثال: سعودي' }),
     email: h('input', { type: 'email', autocomplete: 'email', required: true, dir: 'ltr' }),
     whatsapp: h('input', { type: 'tel', autocomplete: 'tel', dir: 'ltr', required: true,
       placeholder: '+9665XXXXXXXX' }),
-    // مدينة المرشد المكاني: يُدعى بها إلى ما يخصّ مسجده (ملاحظة ١٨٥)
-    city: h('select', { 'aria-label': 'مدينة العمل' },
-      h('option', { value: '' }, '— اختر —'),
-      h('option', { value: 'makkah' }, 'مكة المكرمة — المسجد الحرام'),
-      h('option', { value: 'madinah' }, 'المدينة المنورة — المسجد النبوي')),
+    residence: h('input', { autocomplete: 'address-level2', required: true,
+      placeholder: 'مدينةُ إقامتك الآن' }),
+    native_lang: h('input', { required: true, placeholder: 'لغتُك الأمّ التي نشأتَ عليها' }),
+    qualification: h('input', { required: true, placeholder: 'مثال: بكالوريوس — لغات وترجمة' }),
+    occupation: h('input', { required: true, placeholder: 'مثال: معلِّم — وزارة التعليم' }),
     id_type: h('select',
       h('option', { value: 'national' }, 'هوية وطنية أو إقامة'),
       h('option', { value: 'passport' }, 'جواز سفر (لمن خارج المملكة)')),
     national_id: h('input', { inputmode: 'numeric', dir: 'ltr', maxlength: 15, required: true,
       placeholder: '1XXXXXXXXX أو 2XXXXXXXXX' }),
+    id_photo: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     password: h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr', minlength: 8 }),
     confirm: h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr' }),
-    consent: h('input', { type: 'checkbox' }),
-    // المنسقون يسجّلون بنفس الرابط وأكثرهم لا يترجم (ملاحظة ٦٣)
-    applied_as: h('select',
-      h('option', { value: 'translator' }, 'مترجم أو مراجع'),
-      h('option', { value: 'coordinator' }, 'منسق أو إداري (لا أترجم)'),
-      h('option', { value: 'field' }, 'مترجم ميداني — الإرشاد المكاني')),
+    consent: h('input', { type: 'checkbox' })
   };
-  // اللغات والصور وبقية البيانات تُستكمل بعد التفعيل، فلا تُثقل التسجيل
-  // (ملاحظة ١٧٩). والمرشد وحده يحدّد مدينته هنا، إذ تُبنى عليها دعواته.
-  const cityBox = h('label.field', req('مدينة العمل'),
-    h('small', 'المسجد الذي ترشد فيه — تُبنى عليه دعوات التدريب والاجتماعات'), f.city);
-  const drawCity = () => { cityBox.hidden = f.applied_as.value !== 'field'; };
-  f.applied_as.addEventListener('change', drawCity);
-  drawCity();
+  const natList = h('datalist#ap-nat', NATIONALITIES.map(n => h('option', { value: n })));
 
   const errs = errorsBox();
-  const submit = h('button.btn.primary', { type: 'submit' }, 'إرسال طلب التسجيل');
+  const submit = h('button.btn.primary', { type: 'submit' }, 'إرسالُ الطلب');
 
   function validate() {
     const e = [];
-    if (f.full_name.value.trim().length < 3) e.push('اكتب الاسم الكامل');
+    const name = f.full_name.value.trim();
+    if (name.length < 3) e.push('اكتب اسمك الثلاثيَّ كما في الهوية');
+    else if (name.split(/\s+/).filter(Boolean).length < 3) e.push('الاسمُ ثلاثيٌّ كما في الهوية');
+    if (!f.nationality.value.trim()) e.push('اكتب الجنسية');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) e.push('البريد الإلكتروني غير صحيح');
     if (!f.whatsapp.value.trim()) e.push('رقم الجوال بيان أساسي');
     else if (!/^\+?[0-9\s-]{8,16}$/.test(f.whatsapp.value.trim())) e.push('رقم الجوال غير صحيح');
+    if (!f.residence.value.trim()) e.push('اكتب مدينة الإقامة');
+    if (!f.native_lang.value.trim()) e.push('اكتب اللغة الأم');
+    if (!f.qualification.value.trim()) e.push('اكتب المؤهل العلمي والتخصص');
+    if (!f.occupation.value.trim()) e.push('اكتب العمل الحالي وجهته');
     const nid = f.national_id.value.trim().toUpperCase();
     if (!nid) e.push('رقم الهوية أو الإقامة أو الجواز بيان أساسي');
     else if (f.id_type.value === 'passport') {
@@ -131,11 +152,34 @@ export async function register(ctx) {
     } else if (!/^[12][0-9]{9}$/.test(nid)) {
       e.push('رقم الهوية أو الإقامة: 10 أرقام تبدأ بـ1 (هوية) أو 2 (إقامة)');
     }
-    if (f.applied_as.value === 'field' && !f.city.value) e.push('حدّد مدينتك: مكة المكرمة أو المدينة المنورة');
+    const img = f.id_photo.files && f.id_photo.files[0];
+    if (!img) e.push('أرفِقْ صورةَ الهوية الوطنية أو الإقامة');
+    else if (img.size > 5 * 1024 * 1024) e.push('صورةُ الهوية: خمسةُ ميغابايت على الأكثر');
+    else if (!/^image\/(jpeg|png|webp)$/.test(img.type)) e.push('صورةُ الهوية: JPG أو PNG أو WebP');
     if (f.password.value.length < 8) e.push('كلمة المرور 8 أحرف على الأقل');
     if (f.password.value !== f.confirm.value) e.push('كلمتا المرور غير متطابقتين');
     if (!f.consent.checked) e.push('يلزم الإقرار بصحة المعلومات');
     return e;
+  }
+
+  // ـــ صورةُ الهوية تُرفَع بعد إنشاء الحساب لا قبلَه: الرفعُ لا يكون
+  //   إلّا بجلسةٍ قائمة. فإن ردَّ الخادمُ جلسةً مع الإنشاء رُفعت الصورةُ
+  //   من فورها، وإلّا جُرِّب الدخولُ بما كُتب. فإن تعذَّر — والبريدُ
+  //   يُطلَب تأكيدُه — أُخبِر المتقدِّمُ أنَّها تُرفَع عند أوّل دخول،
+  //   والشاشةُ هناك تنتظرها (ملاحظة ٥١٦).
+  async function uploadId(email, password, file) {
+    if (!file) return false;
+    try {
+      if (!auth.session) { try { await auth.signIn(email, password); } catch { return false; } }
+      if (!auth.session) return false;
+      const uid = auth.user?.id || (await auth.loadUser())?.id;
+      if (!uid) return false;
+      const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+      const path = `${uid}/iqama-${Date.now()}.${ext}`;
+      await storage.upload('private-docs', path, file);
+      await db.rpc('set_my_iqama', { p_path: path });
+      return true;
+    } catch { return false; }
   }
 
   const form = h('form.stack', { novalidate: true, onsubmit: e => {
@@ -144,48 +188,64 @@ export async function register(ctx) {
     showErrors(errs, list);
     if (list.length) return;
     busy(submit, async () => {
+      const email = f.email.value.trim();
+      const password = f.password.value;
       try {
-        await auth.signUp(f.email.value.trim(), f.password.value, {
+        const out = await auth.signUp(email, password, {
           full_name: f.full_name.value.trim(),
+          nationality: f.nationality.value.trim(),
           whatsapp: f.whatsapp.value.trim(),
+          residence: f.residence.value.trim(),
+          native_lang_text: f.native_lang.value.trim(),
+          qualification: f.qualification.value.trim(),
+          occupation: f.occupation.value.trim(),
           national_id: f.national_id.value.trim().toUpperCase(),
           id_type: f.id_type.value,
-          applied_as: f.applied_as.value,
-          city: f.applied_as.value === 'field' ? f.city.value : null
+          applied_as: 'translator'
         });
+        // الجلسةُ قد تُردُّ مع الإنشاء إن لم يُطلَب تأكيدُ البريد
+        auth.adopt(out);
+        const up = await uploadId(email, password, f.id_photo.files[0]);
         form.replaceWith(h('div.stack',
-          h('h2', 'وصل طلبك'),
-          h('p', 'أرسلنا رابط تأكيد إلى بريدك. بعد التأكيد يراجع المنسق طلبك ويفعّل حسابك. '
-            + 'وأول ما تدخل تجد شاشة «أكمل بياناتك»: الجنسية ومكان الإقامة ولغاتك وصورتك '
-            + 'وصورة هويتك — تستكملها هناك على مهل، ثم يدققها المنسق ويقبلها.'),
-          h('a.btn', { href: '/login' }, 'صفحة الدخول')));
+          h('h2', 'وصل طلبُك'),
+          h('p', 'سُجِّل طلبُك، وسيُنظَر فيه. فإن قُبل وصلك الخبرُ على بريدك '
+            + 'أو جوالك، ويُبلَّغ المقبولُ بموضع العمل وتفصيله حينئذٍ.'),
+          h('p.small.muted', 'وقد أُرسل إلى بريدك رابطُ تأكيد، فافتحه ليُفعَّل دخولُك.'),
+          up ? null : h('p.small.muted',
+            'ولم تُرفَع صورةُ الهوية بعد، فارفعها عند أوّل دخولٍ لك — الشاشةُ تنتظرها.'),
+          h('a.btn', { href: '/login' }, 'صفحةُ الدخول')));
       } catch (err) { showErrors(errs, [err.message]); }
     });
   } },
-    h('h2', 'التسجيل في فريق الترجمة'),
-    h('p.muted', 'التسجيل أربعة بيانات لا غير: اسمك وبريدك ورقم هويتك وجوالك. '
-      + 'وما سواها تستكمله بعد تفعيل حسابك على مهل، فلا يحبسك عن التسجيل شيء.'),
+    h('h2', 'بياناتُ المتقدِّم'),
+    h('p.muted', 'املأ بياناتِك كاملةً، وأرفِقْ صورةَ هويتك. '
+      + 'ويُنظَر في الطلب، فمن قُبل أُبلغ بموضع العمل وتفصيله.'),
     errs,
-    h('label.field', 'أتقدّم بصفة', f.applied_as),
-    cityBox,
+    natList,
     h('div.grid-2',
-      h('label.field', req('الاسم الكامل'),
-        h('small', 'كما في الهوية — بيان أساسي لا يُعدَّل لاحقًا إلا من المنسق'), f.full_name),
-      h('label.field', req('البريد الإلكتروني'), h('small', 'تدخل به إلى المنصة'), f.email),
-      h('label.field', req('رقم الجوال'), h('small', 'للتواصل العاجل وواتس آب'), f.whatsapp),
-      h('label.field', 'نوع الهوية', f.id_type),
-      h('label.field', req('رقم الهوية أو الإقامة'),
-        h('small', 'بيان أساسي لا يُعدَّل لاحقًا إلا من المنسق'), f.national_id)),
+      h('label.field', req('الاسمُ الثلاثيُّ كما في الهوية'), f.full_name),
+      h('label.field', req('الجنسية'), f.nationality),
+      h('label.field', req('الجوَّال (واتساب)'), h('small', 'عليه يصلك الجواب'), f.whatsapp),
+      h('label.field', req('البريد الإلكتروني'), h('small', 'به تدخل، وعليه يصلك الجواب'), f.email),
+      h('label.field', req('مدينةُ الإقامة'), f.residence),
+      h('label.field', req('اللغةُ الأمّ'), f.native_lang),
+      h('label.field', req('المؤهَّلُ العلميُّ والتخصُّص'), f.qualification),
+      h('label.field', req('العملُ الحاليُّ وجهتُه'),
+        h('small', 'ومن لا عملَ له فليكتبْ: لا يوجد'), f.occupation),
+      h('label.field', 'نوعُ الهوية', f.id_type),
+      h('label.field', req('رقمُ الهوية أو الإقامة'),
+        h('small', 'بيانٌ أساسيٌّ لا يُعدَّل لاحقًا'), f.national_id)),
+    h('label.field', req('صورةُ الهوية الوطنية أو الإقامة'),
+      h('small', 'صورةٌ واضحةٌ للوجه الأمامي — JPG أو PNG أو WebP، خمسةُ ميغابايت على الأكثر'),
+      f.id_photo),
     h('div.grid-2',
-      h('label.field', req('كلمة المرور'), h('small', '8 أحرف على الأقل'), f.password),
-      h('label.field', req('تأكيد كلمة المرور'), f.confirm)),
-    h('p.small.muted', 'وبعد التفعيل تستكمل: الجنسية ومكان الإقامة واللغات والصورة الشخصية '
-      + 'وصورة الهوية — ثم يدققها المنسق ويقبلها.'),
+      h('label.field', req('كلمةُ المرور'), h('small', '8 أحرف على الأقل'), f.password),
+      h('label.field', req('تأكيدُ كلمة المرور'), f.confirm)),
     h('label.check.top', f.consent, 'أقرّ بأن جميع المعلومات التي أدخلتها صحيحة، وأتحمّل مسؤولية صحتها.'),
-    h('p.small.muted', 'تُستخدم بياناتك لإدارة أعمال الترجمة في المشروع فقط، ولا يطّلع على الهوية والإقامة إلا المنسق ومدير المشروع.'),
+    h('p.small.muted', 'تُستخدم بياناتُك للنظر في طلبك لا غير، ولا يطَّلع على الهوية والإقامة إلّا من يراجع الطلبات.'),
     submit,
     h('a', { href: '/login' }, 'لديك حساب؟ الدخول'));
-  return frame(h('div.card.auth-card.wide', form));
+  return applyFrame(h('div.card.auth-card.wide', form));
 }
 
 // ---------------------------------------------------------------------
