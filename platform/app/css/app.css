@@ -2440,6 +2440,8 @@ tr.row-off .name-link, tr.row-off > td:first-child b { text-decoration: line-thr
 .notice-bar b { color: #b4453c; }
 
 /* ـــ صفحةُ التقديم: محيَّدةٌ لا تدلُّ على جهةٍ ولا مشروع (ملاحظة ٥١٤) */
+/* وشاشةُ الإقلاع لا تُرسَم فيها أصلًا، فلا يلمح أحدٌ الشعارَ ولو لحظة */
+html[data-apply] .boot { display: none !important; }
 .topbar.plain { background: var(--ink); border-bottom: 1px solid #b29c6540; }
 .topbar.plain .inner { min-height: 58px; }
 .apply-mark { color: #fff; font-size: 1.05rem; letter-spacing: .01em; }

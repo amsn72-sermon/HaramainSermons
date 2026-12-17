@@ -123,8 +123,6 @@ export async function register(ctx) {
     national_id: h('input', { inputmode: 'numeric', dir: 'ltr', maxlength: 15, required: true,
       placeholder: '1XXXXXXXXX أو 2XXXXXXXXX' }),
     id_photo: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }),
-    password: h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr', minlength: 8 }),
-    confirm: h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr' }),
     consent: h('input', { type: 'checkbox' })
   };
   const natList = h('datalist#ap-nat', NATIONALITIES.map(n => h('option', { value: n })));
@@ -156,11 +154,22 @@ export async function register(ctx) {
     if (!img) e.push('أرفِقْ صورةَ الهوية الوطنية أو الإقامة');
     else if (img.size > 5 * 1024 * 1024) e.push('صورةُ الهوية: خمسةُ ميغابايت على الأكثر');
     else if (!/^image\/(jpeg|png|webp)$/.test(img.type)) e.push('صورةُ الهوية: JPG أو PNG أو WebP');
-    if (f.password.value.length < 8) e.push('كلمة المرور 8 أحرف على الأقل');
-    if (f.password.value !== f.confirm.value) e.push('كلمتا المرور غير متطابقتين');
     if (!f.consent.checked) e.push('يلزم الإقرار بصحة المعلومات');
     return e;
   }
+
+  // ـــ لا كلمةَ مرورٍ على المتقدِّم (ملاحظة ٥٢٣)
+  //
+  //   أكثرُ المتقدِّمين لا يُقبَلون، فلا معنى لأن يختار الواحدُ منهم
+  //   كلمةَ مرورٍ لحسابٍ قد لا يُفتَح. فتُولَّد هنا كلمةٌ عشوائيةٌ لا
+  //   يراها هو ولا نحن ولا تُحفَظ في مكان، إنّما تُستعمَل لحظةَ الإنشاء
+  //   لرفع صورة هويته ثمَّ تُنسى. فإن قُبل طلبُه أُرسل إليه رابطُ تعيين
+  //   كلمةِ مروره، فيُتِمّ إجراءاته حينئذٍ.
+  const madePassword = () => {
+    const a = new Uint8Array(24);
+    (crypto || window.crypto).getRandomValues(a);
+    return 'Hs!' + btoa(String.fromCharCode(...a)).replace(/[^A-Za-z0-9]/g, '') + 'x9';
+  };
 
   // ـــ صورةُ الهوية تُرفَع بعد إنشاء الحساب لا قبلَه: الرفعُ لا يكون
   //   إلّا بجلسةٍ قائمة. فإن ردَّ الخادمُ جلسةً مع الإنشاء رُفعت الصورةُ
@@ -189,7 +198,7 @@ export async function register(ctx) {
     if (list.length) return;
     busy(submit, async () => {
       const email = f.email.value.trim();
-      const password = f.password.value;
+      const password = madePassword();
       try {
         const out = await auth.signUp(email, password, {
           full_name: f.full_name.value.trim(),
@@ -206,11 +215,14 @@ export async function register(ctx) {
         // الجلسةُ قد تُردُّ مع الإنشاء إن لم يُطلَب تأكيدُ البريد
         auth.adopt(out);
         const up = await uploadId(email, password, f.id_photo.files[0]);
+        // ولا تبقى جلسةٌ مفتوحةٌ على جهازه بعد الإرسال
+        try { await auth.signOut(); } catch { /* */ }
         form.replaceWith(h('div.stack',
           h('h2', 'وصل طلبُك'),
-          h('p', 'سُجِّل طلبُك، وسيُنظَر فيه. فإن قُبل وصلك الخبرُ على بريدك '
-            + 'أو جوالك، ويُبلَّغ المقبولُ بموضع العمل وتفصيله حينئذٍ.'),
-          h('p.small.muted', 'وقد أُرسل إلى بريدك رابطُ تأكيد، فافتحه ليُفعَّل دخولُك.'),
+          h('p', 'سُجِّل طلبُك، وسيُنظَر فيه. فإن قُبل وصلك على بريدك رابطٌ '
+            + 'تُتِمُّ به إجراءاتك وتختار فيه كلمةَ مرورك، ويُبلَّغ المقبولُ '
+            + 'بموضع العمل وتفصيله حينئذٍ.'),
+          h('p.small.muted', 'ولا يلزمك الآن شيءٌ آخر، ولم نسألك كلمةَ مرور.'),
           up ? null : h('p.small.muted',
             'ولم تُرفَع صورةُ الهوية بعد، فارفعها عند أوّل دخولٍ لك — الشاشةُ تنتظرها.'),
           h('a.btn', { href: '/login' }, 'صفحةُ الدخول')));
@@ -235,12 +247,11 @@ export async function register(ctx) {
       h('label.field', 'نوعُ الهوية', f.id_type),
       h('label.field', req('رقمُ الهوية أو الإقامة'),
         h('small', 'بيانٌ أساسيٌّ لا يُعدَّل لاحقًا'), f.national_id)),
+    h('p.small.muted', 'ولا نسألك كلمةَ مرورٍ الآن: إن قُبل طلبُك أرسلنا إليك '
+      + 'رابطًا تُتِمُّ به إجراءاتك وتختار فيه كلمةَ مرورك.'),
     h('label.field', req('صورةُ الهوية الوطنية أو الإقامة'),
       h('small', 'صورةٌ واضحةٌ للوجه الأمامي — JPG أو PNG أو WebP، خمسةُ ميغابايت على الأكثر'),
       f.id_photo),
-    h('div.grid-2',
-      h('label.field', req('كلمةُ المرور'), h('small', '8 أحرف على الأقل'), f.password),
-      h('label.field', req('تأكيدُ كلمة المرور'), f.confirm)),
     h('label.check.top', f.consent, 'أقرّ بأن جميع المعلومات التي أدخلتها صحيحة، وأتحمّل مسؤولية صحتها.'),
     h('p.small.muted', 'تُستخدم بياناتُك للنظر في طلبك لا غير، ولا يطَّلع على الهوية والإقامة إلّا من يراجع الطلبات.'),
     submit,

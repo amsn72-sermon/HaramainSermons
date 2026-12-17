@@ -1,6 +1,6 @@
 // فريق العمل: طلبات التسجيل، التفعيل، الأدوار، واللغات
 import { h, fill, toast, busy, dialog, emptyState, fmtDate, fmtDateTime, confirm, req } from '../ui.js';
-import { db, storage } from '../sb.js';
+import { db, storage, auth } from '../sb.js';
 import { state, isManager, ROLE_LABEL, STATUS_LABEL, roleName,
   TRACK_LABEL, trackOf, CITY, NO_FATWA, langName, stageName, roleLabel, ADMIN_TITLE,
   leadScope, can, LEAD_KIND } from '../store.js';
@@ -1358,6 +1358,16 @@ export async function render(ctx, opts = {}) {
           applyLines(privOf[m.id]),
           h('div.small', 'اللغات: ', langsOf(m).map(langName).join('، ') || '—')),
         h('button.btn.sm', { type: 'button', onclick: () => edit(m) }, 'مراجعة الملف'),
+        // ـــ المقبولُ لا كلمةَ مرورٍ له: يُرسَل إليه رابطٌ يختارها فيه
+        //   ويُتِمُّ إجراءاته (ملاحظة ٥٢٣)
+        h('button.btn.sm', { type: 'button',
+          title: 'رسالةٌ إلى بريده فيها رابطُ تعيين كلمة المرور وإتمام الإجراءات',
+          onclick: e => busy(e.currentTarget, async () => {
+            try {
+              await auth.recover(m.email);
+              toast('أُرسل إليه رابطُ إتمام الإجراءات على بريده.', 'ok');
+            } catch (err) { toast(err.message, 'bad'); }
+          }) }, 'أرسلْ رابطَ الإجراءات'),
         adminJoin(m) && !isManager()
           ? h('span.pill.warn', 'بانتظار مدير المشروع')
           : h('button.btn.sm.primary', { type: 'button', onclick: e => setStatus(e.currentTarget, m, 'active') }, 'تفعيل'),
