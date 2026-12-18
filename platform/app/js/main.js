@@ -42,6 +42,8 @@ const routes = [
   ['/app/team', () => import('./views/staff.js'), true, true],
   ['/app/field', () => import('./views/staff.js').then(m => ({ render: m.field })), true, true],
   ['/app/answers', () => import('./views/staff.js').then(m => ({ render: m.answers })), true, true],
+  // المتقدِّمون: بابُ تقديمٍ واحدٌ لكلِّ الفرق (ملاحظة ٥٢٨)
+  ['/app/applicants', () => import('./views/applicants.js'), true, true],
   // أرشيفُ الخطب السنوي: أعوامٌ وأسابيعُ جُمَع (ملاحظة ٣٠٣)
   ['/app/sermons', () => import('./views/sermons.js'), true, 'perm'],
   ['/app/sermons/:year', () => import('./views/sermons.js'), true, 'perm'],
@@ -97,7 +99,7 @@ const routes = [
 const PERM_OF = {
   '/app/new': 'mat_add',
   '/app/staff': 'tm_view', '/app/staff/admins': 'tm_view', '/app/team': 'tm_view',
-  '/app/field': 'tm_view', '/app/answers': 'tm_view',
+  '/app/field': 'tm_view', '/app/answers': 'tm_view', '/app/applicants': 'tm_view',
   '/app/cards': 'cards',
   '/app/roster': 'roster_view',
   '/app/mail': 'circulars',

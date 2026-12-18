@@ -12,6 +12,7 @@ import { h, fill, toast, busy, dialog, confirm, fmtDate, req } from '../ui.js';
 import { db, storage, auth } from '../sb.js';
 import { isManager, isAdmin, can, TRACK_LABEL, CITY } from '../store.js';
 import { exportExcel } from '../teamexport.js';
+import { registrationCard } from './staff.js';
 
 const APPLIED = { translator: 'مترجم أو مراجع', coordinator: 'منسق أو إداري', field: 'مرشد مكاني' };
 
@@ -199,4 +200,16 @@ export async function applicantsCard() {
   }
 
   return card;
+}
+
+// ـــ الشاشةُ المستقلّة: بابُ التقديم ورابطُه، ثمَّ جدولُ المتقدِّمين
+export async function render(ctx) {
+  const card = await applicantsCard();
+  return h('div',
+    h('div.page-head', h('div.grow',
+      h('div.eyebrow', 'الفريق'), h('h1', 'المتقدِّمون'),
+      h('p.muted', 'بابُ التقديم واحدٌ لكلِّ الفرق. يُنظَر في الطلب، '
+        + 'فمن قُبل نُقل إلى فريقه وأُرسل إليه رابطُ إتمام الإجراءات.'))),
+    registrationCard(ctx),
+    card || h('p.muted', 'هذه الشاشةُ مغلقةٌ على حسابك.'));
 }

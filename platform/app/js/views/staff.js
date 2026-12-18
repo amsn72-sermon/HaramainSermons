@@ -119,7 +119,7 @@ export async function render(ctx, group = 'translators') {
 // ---------------------------------------------------------------------
 // باب التسجيل: يُفتح مدةً معلومة ثم يُغلق بنفسه (ملاحظة ١٧٤)
 // ---------------------------------------------------------------------
-function registrationCard(ctx0) {
+export function registrationCard(ctx0) {
   const card = h('div.card.stack');
   const url = location.origin + '/register';
 

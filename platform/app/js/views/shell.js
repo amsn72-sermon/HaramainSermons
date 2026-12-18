@@ -55,7 +55,7 @@ export function policyChip() {
 const NAV_PERM = {
   '/app/new': 'mat_add',
   '/app/staff': 'tm_view', '/app/staff/admins': 'tm_view',
-  '/app/field': 'tm_view', '/app/answers': 'tm_view',
+  '/app/field': 'tm_view', '/app/answers': 'tm_view', '/app/applicants': 'tm_view',
   '/app/cards': 'cards', '/app/payroll': 'pay_view', '/app/bank-accounts': 'bank_view',
   '/app/shifts': 'sh_view', '/app/sites': 'sh_sites', '/app/evaluation': 'evaluation',
   '/app/interpretation': 'interpretation',
@@ -68,10 +68,21 @@ const NAV_PERM = {
   '/app/stats': 'rp_stats', '/app/archive': 'rp_archive'
 };
 
+// ـــ بنودٌ لها بنودٌ تحتها في القائمة نفسِها: لا تُضاء بالبادئة
+//   (ملاحظة ٥٢٩)
+//
+//   كان البندُ يُضاء إن كان المسارُ يبدأ به، فيُضاء «المترجمون
+//   المتخصصون» مع «الحسابات الإدارية» لأنَّ مسارَها يبدأ بمساره،
+//   فيظهر بندان مضيئان ويُظَنُّ أنَّ الضغطةَ لم تقع. فصار ما له بندٌ
+//   أخصُّ منه لا يُضاء إلّا بمطابقةٍ تامّة.
+const NAV_EXACT = new Set(['/app/staff', '/app/glossary']);
+
 export function staffShell(view, path) {
   const p = state.profile;
+  const isHere = href => href === path
+    || (href !== '/app' && !NAV_EXACT.has(href) && path.startsWith(href + '/'));
   const link = (href, text) => (NAV_PERM[href] && !can(NAV_PERM[href])) ? null
-    : h('a', { href, 'aria-current': (href === path || (href !== '/app' && path.startsWith(href + '/'))) ? 'page' : null }, text);
+    : h('a', { href, 'aria-current': isHere(href) ? 'page' : null }, text);
   // القائمة مرتَّبة بمسار العمل: من إدخال المادة إلى أرشفتها، ثم الفريق،
   // ثم المراسلات، ثم الإعدادات المرجعية، وآخرها حساب العضو نفسه (ملاحظة ٩٢)
   const mail = link('/app/circulars', 'المراسلات');
@@ -136,7 +147,9 @@ export function staffShell(view, path) {
       link('/app/staff', 'المترجمون المتخصصون'),
       link('/app/field', 'المرشدون المكانيون'),
       link('/app/answers', 'إجابة السائلين'),
-      link('/app/cards', 'بطاقات العمل')]),
+      link('/app/cards', 'بطاقات العمل'),
+      // بابُ التقديم واحدٌ لكلِّ الفرق، فله بندُه (ملاحظة ٥٢٨)
+      link('/app/applicants', 'المتقدِّمون')]),
     unit('الميدان', [
       link('/app/shifts', 'الحضور والانصراف'),
       link('/app/sites', 'مواقع العمل'),
