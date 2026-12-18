@@ -2484,3 +2484,9 @@ html[data-apply] .boot { display: none !important; }
 @media (min-width: 1100px) { body.with-quran-dock .layout { padding-inline-start: min(420px, 94vw); } }
 @media (max-width: 1099px) { .quran-dock { width: 100vw; } }
 @media print { .quran-dock { display: none; } }
+
+/* ـــ جدولُ طلبات التقديم: صفوفٌ مختصرةٌ تُمسَح بالعين (ملاحظة ٥٢٦) */
+table.responsive.compact { font-size: .86rem; }
+table.responsive.compact th, table.responsive.compact td { padding: 6px 8px; vertical-align: middle; }
+table.responsive.compact td .btn.xs { padding: 2px 7px; font-size: .74rem; }
+table.responsive.compact td[data-label="البريد"] { max-width: 190px; overflow-wrap: anywhere; }

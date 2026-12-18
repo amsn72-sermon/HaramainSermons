@@ -1331,68 +1331,177 @@ export async function render(ctx, opts = {}) {
     isManager() && h('button.btn.sm.primary', { type: 'button', onclick: addMember }, '＋ إضافة عضو'),
     h('button.btn.sm', { type: 'button', onclick: exportTeam }, 'تصدير البيانات'));
 
-  // بياناتُ التقديم: ما كتبه المتقدِّمُ في استمارته (ملاحظة ٥١٧)
-  const applyLines = v => {
-    if (!v) return null;
-    const rows = [
-      ['الجنسية', v.nationality],
-      ['مدينةُ الإقامة', v.residence],
-      ['اللغةُ الأمّ', v.native_lang_text],
-      ['المؤهَّلُ والتخصُّص', v.qualification],
-      ['العملُ الحاليُّ وجهتُه', v.occupation],
-      ['الجوّال', v.whatsapp]
-    ].filter(([, x]) => x);
-    if (!rows.length) return null;
-    return h('div.small.muted', rows.map(([k, x]) => h('div', `${k}: `, h('span', String(x)))));
-  };
-
   // التسجيلُ الإداريُّ لا يبتّ فيه إلا مديرُ المشروع (ملاحظة ٢٧٠):
   // فمن يُدخل نظيرًا له يستطيع أن يُدخل من يشاء
   const adminJoin = m => privOf[m.id]?.applied_as === 'coordinator';
-  const joinsCard = h('div.card', h('h3', `طلباتُ التقديم (${pending.length})`),
-      pending.length ? h('div.stack', pending.map(m => h('div.row', { style: { borderBottom: '1px solid var(--border)', paddingBottom: '10px' } },
-        h('div', { style: { flex: 1, minWidth: '200px' } }, h('b', m.full_name), h('div.small.muted', { dir: 'ltr' }, m.email),
-          h('div.small', 'تقدّم بصفة: ', h('b', APPLIED_LABEL[privOf[m.id]?.applied_as] || 'غير محددة')),
-          // ـــ بياناتُ المرحلة الأولى كما كتبها المتقدِّم، تُقرأ في
-          //   البطاقة فلا يُفتَح الملفُّ لكلِّ طلب (ملاحظة ٥١٧)
-          applyLines(privOf[m.id]),
-          h('div.small', 'اللغات: ', langsOf(m).map(langName).join('، ') || '—')),
-        h('button.btn.sm', { type: 'button', onclick: () => edit(m) }, 'مراجعة الملف'),
-        // ـــ المقبولُ لا كلمةَ مرورٍ له: يُرسَل إليه رابطٌ يختارها فيه
-        //   ويُتِمُّ إجراءاته (ملاحظة ٥٢٣)
-        h('button.btn.sm', { type: 'button',
-          title: 'رسالةٌ إلى بريده فيها رابطُ تعيين كلمة المرور وإتمام الإجراءات',
-          onclick: e => busy(e.currentTarget, async () => {
+  // ـــ بابان لا باب: المتقدِّمون والمقبولون (ملاحظة ٥٢٧)
+  //
+  //   تقدَّم خلقٌ كثيرٌ على الرابط، فصُفَّت الطلباتُ صفًّا صفًّا في
+  //   جدولٍ واحد: خمسةُ أعمدةٍ تُمسَح بالعين، وفي آخر الصفِّ أزرارُه.
+  //   فإذا قُبل المتقدِّمُ انتقل اسمُه إلى باب «المقبولين»، ومن هناك
+  //   يُرسَل إليه رابطُ إتمام الإجراءات. فإذا دخل ووقَّع ميثاقَه خرج
+  //   من البابين وصار من الفريق.
+  const applied = members.filter(m => m.status === 'pending');
+  // والمقبولُ من فُعّل حسابُه بعد قبولٍ مسجَّلٍ ولم يوقِّعْ ميثاقَه بعد
+  const accepted = members.filter(m => m.status === 'active'
+    && privOf[m.id]?.accepted_at && !signOf[m.id]);
+
+  const rowOf = m => {
+    const v = privOf[m.id] || {};
+    return {
+      m,
+      name: m.full_name || '—',
+      nationality: v.nationality || '',
+      residence: v.residence || '',
+      native: v.native_lang_text || '',
+      qualification: v.qualification || '',
+      occupation: v.occupation || '',
+      whatsapp: v.whatsapp || '',
+      email: m.email || '',
+      at: m.created_at || null,
+      sent: v.procedures_sent_at || null
+    };
+  };
+  const matches = (r, q) => {
+    const t = (q || '').trim();
+    if (!t) return true;
+    const hay = [r.name, r.nationality, r.residence, r.native, r.qualification,
+      r.occupation, r.whatsapp, r.email].join(' ').toLowerCase();
+    return t.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+  };
+
+  // زرٌّ بأيقونةٍ ونصّ، صغيرٌ يسع آخرَ الصفّ
+  const act = (glyph, label, cls, fn, title) => h('button.btn.xs', {
+    type: 'button', class: cls || '', title: title || label, onclick: fn },
+    h('span', { 'aria-hidden': 'true' }, glyph), ' ', label);
+
+  // قبولُ المتقدِّم: تفعيلُ حسابه ثمَّ تسجيلُ قبوله ليدخل بابَ المقبولين
+  async function acceptApplicant(btn, m) {
+    await busy(btn, async () => {
+      try {
+        await db.rpc('admin_update_member',
+          { p_member: m.id, p_status: 'active', p_role: null, p_languages: null });
+        await db.rpc('mark_accepted', { p_member: m.id }).catch(() => {});
+        toast(`قُبل ${m.full_name}، وانتقل إلى المقبولين.`, 'ok');
+        reload();
+      } catch (err) { toast(err.message, 'bad'); }
+    });
+  }
+
+  async function sendProcedures(btn, m) {
+    await busy(btn, async () => {
+      try {
+        await auth.recover(m.email);
+        await db.rpc('mark_procedures_sent', { p_member: m.id }).catch(() => {});
+        toast('أُرسل إليه رابطُ إتمام الإجراءات على بريده.', 'ok');
+        reload();
+      } catch (err) { toast(err.message, 'bad'); }
+    });
+  }
+
+  // ـــ جدولٌ عامٌّ للبابين: خمسةُ أعمدةٍ ثمَّ عمودُ الإجراءات
+  const BASE_COLS = ['م', 'الاسم', 'الجنسية', 'مدينةُ الإقامة', 'اللغةُ الأمّ', 'المؤهَّل'];
+  function listCard({ title, rows, extraCols = [], extraCells = null, actions, empty }) {
+    const q = h('input', { type: 'search', placeholder: 'ابحثْ بالاسم أو الجنسية أو المدينة أو اللغة أو المؤهَّل',
+      'aria-label': `بحثٌ في ${title}` });
+    const body = h('tbody');
+    const count = h('span.small.muted');
+    const cols = [...BASE_COLS, ...extraCols, 'الإجراءات'];
+    const shown = () => rows.filter(r => matches(r, q.value));
+
+    const draw = () => {
+      const list = shown();
+      count.textContent = list.length === rows.length
+        ? `(${rows.length})` : `(${list.length} من ${rows.length})`;
+      body.replaceChildren(...(list.length ? list.map((r, i) => h('tr',
+        h('td', { 'data-label': 'م' }, String(i + 1)),
+        h('td', { 'data-label': 'الاسم' }, h('b', r.name),
+          adminJoin(r.m) ? h('div.small.muted', APPLIED_LABEL.coordinator) : null),
+        h('td', { 'data-label': 'الجنسية' }, r.nationality || '—'),
+        h('td', { 'data-label': 'مدينةُ الإقامة' }, r.residence || '—'),
+        h('td', { 'data-label': 'اللغةُ الأمّ' }, r.native || '—'),
+        h('td', { 'data-label': 'المؤهَّل' }, r.qualification || '—'),
+        ...(extraCells ? extraCells(r) : []),
+        h('td', { 'data-label': 'الإجراءات' },
+          h('div.row.wrap', { style: { gap: '4px' } }, actions(r.m, r)))))
+        : [h('tr', h('td', { colspan: String(cols.length) },
+            h('p.muted', q.value.trim() ? 'لا أحدَ يطابق البحث.' : empty)))]));
+    };
+    q.addEventListener('input', draw);
+
+    // تصديرُ المعروضِ بعد الترشيح، وفيه بياناتُ التواصل كاملةً
+    const xls = h('button.btn.sm', { type: 'button' }, 'تصديرٌ إلى Excel');
+    xls.onclick = () => {
+      const list = shown();
+      if (!list.length) return toast('لا شيءَ لتصديره.', 'warn');
+      const head = ['م', 'الاسم', 'الجنسية', 'مدينةُ الإقامة', 'اللغةُ الأمّ',
+        'المؤهَّل', 'العملُ الحاليّ', 'الجوّال', 'البريد', 'تاريخُ التقديم'];
+      const data = [head, ...list.map((r, i) => [String(i + 1), r.name, r.nationality,
+        r.residence, r.native, r.qualification, r.occupation, r.whatsapp, r.email,
+        r.at ? fmtDate(r.at) : ''])];
+      try { exportExcel(data, title); } catch (err) { toast(err.message, 'bad'); }
+    };
+
+    draw();
+    return h('div.card.stack',
+      h('div.row.between.wrap', h('h3', title, ' ', count), h('div.row.wrap', xls)),
+      rows.length ? h('label.field', 'بحث', q) : null,
+      h('div.table-wrap', h('table.responsive.compact',
+        h('thead', h('tr', cols.map(t => h('th', t)))), body)));
+  }
+
+  // ـــ بابُ المتقدِّمين
+  const applicantsCard = listCard({
+    title: 'المتقدِّمون',
+    rows: applied.map(rowOf),
+    empty: 'لا توجد طلباتٌ جديدة.',
+    actions: m => [
+      act('📄', 'مراجعة الملف', '', () => edit(m)),
+      adminJoin(m) && !isManager()
+        ? h('span.pill.warn', 'بانتظار المدير')
+        : act('✔', 'قبول', 'primary', e => acceptApplicant(e.currentTarget, m)),
+      adminJoin(m) && !isManager() ? null
+        : act('✕', 'رفض', 'danger', e => busy(e.currentTarget, async () => {
+            if (!await confirm('رفضُ الطلب',
+              `يُعطَّل حسابُ ${m.full_name} ويبقى سجلُّه محفوظًا. متابعة؟`, 'رفض')) return;
             try {
-              await auth.recover(m.email);
-              toast('أُرسل إليه رابطُ إتمام الإجراءات على بريده.', 'ok');
+              await db.rpc('admin_update_member',
+                { p_member: m.id, p_status: 'disabled', p_role: null, p_languages: null });
+              toast('رُفض الطلب.', 'ok'); reload();
             } catch (err) { toast(err.message, 'bad'); }
-          }) }, 'أرسلْ رابطَ الإجراءات'),
-        adminJoin(m) && !isManager()
-          ? h('span.pill.warn', 'بانتظار مدير المشروع')
-          : h('button.btn.sm.primary', { type: 'button', onclick: e => setStatus(e.currentTarget, m, 'active') }, 'تفعيل'),
-        adminJoin(m) && !isManager() ? null
-          : h('button.btn.sm.danger', { type: 'button', onclick: e => setStatus(e.currentTarget, m, 'disabled') }, 'رفض'),
-        isManager()
-          ? h('button.btn.sm', { type: 'button', title: 'حسابٌ للمتابعة بمسمّى وظيفيٍّ تكتبه',
-              onclick: () => toViewer(m) }, 'تحويلٌ إلى حساب متابعة') : null,
-        can('delete_member')
-          ? h('button.btn.sm.ghost', { type: 'button', title: 'حذفٌ لا يُستدرك',
-              onclick: () => removeMember(m) }, 'حذف') : null)))
-        : h('p.muted', 'لا توجد طلباتٌ جديدة.'),
-      pending.some(adminJoin) && !isManager()
-        ? h('p.small.muted', 'ما تقدّم صاحبُه بصفةٍ إدارية يبتّ فيه مديرُ المشروع.') : null,
-      h('p.small.muted', 'رابطُ التقديم — صفحةٌ محيَّدةٌ لا تدلُّ على الجهة: ', h('span', { dir: 'ltr' }, location.origin + '/register')));
+          }))
+    ].filter(Boolean)
+  });
+
+  // ـــ بابُ المقبولين: منه يُرسَل رابطُ إتمام الإجراءات
+  const acceptedCard = h('div.stack',
+    listCard({
+      title: 'المقبولون',
+      rows: accepted.map(rowOf),
+      empty: 'لا أحدَ ينتظر إتمامَ إجراءاته.',
+      extraCols: ['رابطُ الإجراءات'],
+      extraCells: r => [h('td', { 'data-label': 'رابطُ الإجراءات' },
+        r.sent ? h('span.small', 'أُرسل ', fmtDateTime(r.sent))
+          : h('span.badge.warn', 'لم يُرسَلْ بعد'))],
+      actions: (m, r) => [
+        act('📄', 'مراجعة الملف', '', () => edit(m)),
+        act('✉', r.sent ? 'إعادةُ إرسال الرابط' : 'أرسلْ رابطَ الإجراءات', 'primary',
+          e => sendProcedures(e.currentTarget, m),
+          'رسالةٌ إلى بريده فيها رابطُ تعيين كلمة المرور وإتمام الإجراءات')
+      ]
+    }),
+    h('p.small.muted', 'ويخرج المقبولُ من هذا الباب من نفسه حين يدخل المنصةَ '
+      + 'ويوقِّع ميثاقَ عمله، فيصير من الفريق.'));
 
   const filtersRow = h('div.grid', { style: { margin: '16px 0' } },
     h('label.field', 'بحث', q), h('label.field', 'اللغة', filterLang), h('label.field', 'الحالة', filterStatus));
 
   // أجزاء تُركَّب داخل شاشة «شؤون الفريق» الموحّدة (ملاحظة ٩٨)
-  if (opts.parts) return { tools, joins: joinsCard, filters: filtersRow, table, cityTabs: CITY_SPLIT ? cityTabs : null, pendingCount: pending.length, members, privOf, bankOf, reload, track, group };
+  if (opts.parts) return { tools, applicants: applicantsCard, accepted: acceptedCard, appliedCount: applied.length, acceptedCount: accepted.length, filters: filtersRow, table, cityTabs: CITY_SPLIT ? cityTabs : null, pendingCount: pending.length, members, privOf, bankOf, reload, track, group };
 
   return h('div',
     h('div.page-head', tools,
       h('div.grow', h('div.eyebrow', 'الإدارة'), h('h1', 'فريق العمل'),
         h('p.muted', 'ينضم الأعضاء عبر صفحة التسجيل، ثم يفعّلهم المنسق. التعطيل يحفظ سجل العضو بدل حذفه، ولا يُعطَّل من لديه مهمة قائمة.'))),
-    joinsCard, CITY_SPLIT ? cityTabs : null, filtersRow, table);
+    applicantsCard, acceptedCard, CITY_SPLIT ? cityTabs : null, filtersRow, table);
 }

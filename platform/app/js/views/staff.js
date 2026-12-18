@@ -55,7 +55,11 @@ export async function render(ctx, group = 'translators') {
   // ترتيبٌ واحدٌ في الشاشات الثلاث: الأعضاءُ ثم الهويةُ ثم البنوكُ ثم التدقيق
   // — فالتدقيقُ آخرُها لأنه الجامعُ لكلِّ الحالات (ملاحظة ٣١٨)
   const TABS = [
-    ['team', scr.tab, team.pendingCount],
+    ['team', scr.tab, 0],
+    // ـــ بابان للطلبات: من لم يُبَتَّ فيه، ومن قُبل ولم يُتِمَّ إجراءاته
+    //   (ملاحظة ٥٢٧)
+    ['apply',    'المتقدِّمون', team.appliedCount || 0],
+    ['accepted', 'المقبولون',  team.acceptedCount || 0],
     ['ids',  'الهوية الشخصية', 0],
     // كشفُ التواقيع: من رسمه حيًّا ومن رفع صورةً مكانَه (ملاحظة ٤٩٠)
     ['sigs', 'التواقيع', 0],
@@ -94,9 +98,12 @@ export async function render(ctx, group = 'translators') {
     panel.replaceChildren(h('p.muted.small', 'جارٍ التحميل…'));
     try {
       if (key === 'team') panel.replaceChildren(...[
-        group === 'admins' ? registrationCard(ctx) : null,
         group === 'admins' ? securityCard(ctx) : null,
-        team.joins, team.cityTabs, team.filters, team.table].filter(Boolean));
+        team.cityTabs, team.filters, team.table].filter(Boolean));
+      // بابُ التقديم ورابطُه فوق جدول المتقدِّمين، فهما من شأنه
+      else if (key === 'apply') panel.replaceChildren(...[
+        registrationCard(ctx), team.applicants].filter(Boolean));
+      else if (key === 'accepted') panel.replaceChildren(team.accepted);
       else if (key === 'ids') panel.replaceChildren(await identitySection(group));
       else if (key === 'sigs') panel.replaceChildren(await signatureSection(group));
       else if (key === 'docs') panel.replaceChildren(await docsSection(ctx, team, scr, group));
