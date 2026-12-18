@@ -715,11 +715,23 @@ export async function render(ctx) {
     })();
   }
 
+  // ـــ المتقدِّمون في الصفحة الرئيسة: بابُ التقديم شاملٌ لا يخصُّ
+  //   فريقًا، فمكانُه هنا (ملاحظة ٥٢٨)
+  const applySlot = h('div');
+  (async () => {
+    try {
+      const m2 = await import('./applicants.js');
+      const el = await m2.applicantsCard();
+      if (el) applySlot.append(el);
+    } catch { /* لا تمنع الشاشة */ }
+  })();
+
   return h('div',
     h('div.page-head', h('div.grow', h('div.eyebrow', 'متابعة التنفيذ'), h('h1', 'لوحة أعمال الترجمة'),
       h('p.muted', 'من الإسناد إلى قبول المنسق، ثم اعتماد المدير والنشر.')),
       chipBox,
       h('a.btn.primary', { href: '/app/new' }, '＋ إضافة مادة')),
+    applySlot,
     streamCard,
     reviewCard,
     backupCard,

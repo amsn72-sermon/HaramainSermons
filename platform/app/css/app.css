@@ -2490,3 +2490,6 @@ table.responsive.compact { font-size: .86rem; }
 table.responsive.compact th, table.responsive.compact td { padding: 6px 8px; vertical-align: middle; }
 table.responsive.compact td .btn.xs { padding: 2px 7px; font-size: .74rem; }
 table.responsive.compact td[data-label="البريد"] { max-width: 190px; overflow-wrap: anywhere; }
+
+/* ـــ أزرارُ الأيقونة في جدول المتقدِّمين (ملاحظة ٥٢٨) */
+.btn.xs.icon-btn { min-width: 34px; padding: 2px 8px; font-size: .95rem; line-height: 1.5; }
