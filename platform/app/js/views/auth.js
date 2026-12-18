@@ -24,6 +24,15 @@ function frame(...children) {
 //   والرابطُ باقٍ كما هو: لا يدلُّ على الجهة، وبياناتُ المقبول تبقى
 //   في مكانها فلا تُنقَل.
 const APPLY_TITLE = 'استمارةُ التقديم';
+
+// ما يُسأل عنه بعد اختيار المهنة (ملاحظة ٥٣٠)
+const JOB_DETAIL = {
+  'موظف': { label: 'جهةُ العمل', ph: 'مثال: وزارة التعليم', miss: 'اكتبْ جهةَ عملك' },
+  'طالب': { label: 'مكانُ الدراسة', ph: 'مثال: جامعة أم القرى — كلية اللغات',
+            hint: 'الجامعةُ أو المعهدُ والتخصُّصُ إن شئت', miss: 'اكتبْ مكانَ دراستك' },
+  'أعمال حرة': { label: 'طبيعةُ العمل', ph: 'مثال: ترجمةٌ حرّة', miss: 'اكتبْ طبيعةَ عملك' },
+  'أخرى': { label: 'اكتبْ مهنتَك', ph: 'مهنتُك', miss: 'اكتبْ مهنتَك' }
+};
 function applyFrame(...children) {
   try { document.title = APPLY_TITLE; } catch { /* */ }
   return h('div.apply-page',
@@ -116,7 +125,17 @@ export async function register(ctx) {
       placeholder: 'مدينةُ إقامتك الآن' }),
     native_lang: h('input', { required: true, placeholder: 'لغتُك الأمّ التي نشأتَ عليها' }),
     qualification: h('input', { required: true, placeholder: 'مثال: بكالوريوس — لغات وترجمة' }),
-    occupation: h('input', { required: true, placeholder: 'مثال: معلِّم — وزارة التعليم' }),
+    // ـــ المهنةُ الحاليّةُ خياراتٌ لا كتابةٌ حرّة، ويُسأل عن تفصيلها
+    //   بحسب ما يختار (ملاحظة ٥٣٠)
+    job: h('select', { 'aria-label': 'المهنةُ الحاليّة' },
+      h('option', { value: '' }, '— اختر —'),
+      h('option', { value: 'موظف' }, 'موظَّف'),
+      h('option', { value: 'طالب' }, 'طالب'),
+      h('option', { value: 'مقيم' }, 'مقيم'),
+      h('option', { value: 'أعمال حرة' }, 'أعمالٌ حرّة'),
+      h('option', { value: 'لا يوجد' }, 'لا عملَ لي الآن'),
+      h('option', { value: 'أخرى' }, 'أخرى')),
+    job_detail: h('input', { placeholder: 'اكتبْه هنا' }),
     // ـــ لا يتقدَّم إلّا من يملك هويةً وطنيةً أو إقامة (ملاحظة ٥٢٤)
     //   فلا خانةَ لنوع الهوية ولا لجواز السفر
     national_id: h('input', { inputmode: 'numeric', dir: 'ltr', maxlength: 10, required: true,
@@ -125,6 +144,27 @@ export async function register(ctx) {
     consent: h('input', { type: 'checkbox' })
   };
   const natList = h('datalist#ap-nat', NATIONALITIES.map(n => h('option', { value: n })));
+
+  // ـــ تفصيلُ المهنة: لكلِّ خيارٍ سؤالُه، ومن لا سؤالَ له لا يُسأل
+  const detailLabel = h('span');
+  const detailHint = h('small');
+  const detailBox = h('label.field', detailLabel, detailHint, f.job_detail);
+  const drawJob = () => {
+    const d = JOB_DETAIL[f.job.value];
+    detailBox.hidden = !d;
+    if (!d) { f.job_detail.value = ''; return; }
+    detailLabel.replaceChildren(req(d.label));
+    detailHint.textContent = d.hint || '';
+    f.job_detail.placeholder = d.ph || '';
+  };
+  f.job.addEventListener('change', drawJob);
+  drawJob();
+  // والمحفوظُ جملةٌ واحدة: «طالب — جامعة أم القرى»
+  const jobText = () => {
+    const base = f.job.value;
+    const d = f.job_detail.value.trim();
+    return d ? `${base} — ${d}` : base;
+  };
 
   const errs = errorsBox();
   const submit = h('button.btn.primary', { type: 'submit' }, 'إرسالُ الطلب');
@@ -141,7 +181,10 @@ export async function register(ctx) {
     if (!f.residence.value.trim()) e.push('اكتب مدينة الإقامة');
     if (!f.native_lang.value.trim()) e.push('اكتب اللغة الأم');
     if (!f.qualification.value.trim()) e.push('اكتب المؤهل العلمي والتخصص');
-    if (!f.occupation.value.trim()) e.push('اكتب العمل الحالي وجهته');
+    if (!f.job.value) e.push('حدِّدِ المهنةَ الحاليّة');
+    else if (JOB_DETAIL[f.job.value] && !f.job_detail.value.trim()) {
+      e.push(JOB_DETAIL[f.job.value].miss);
+    }
     const nid = f.national_id.value.trim();
     if (!nid) e.push('رقمُ الهوية الوطنية أو الإقامة بيانٌ أساسيّ');
     else if (!/^[12][0-9]{9}$/.test(nid)) {
@@ -204,7 +247,7 @@ export async function register(ctx) {
           residence: f.residence.value.trim(),
           native_lang_text: f.native_lang.value.trim(),
           qualification: f.qualification.value.trim(),
-          occupation: f.occupation.value.trim(),
+          occupation: jobText(),
           national_id: f.national_id.value.trim(),
           id_type: 'national',
           applied_as: 'translator'
@@ -220,8 +263,10 @@ export async function register(ctx) {
             + 'تُتِمُّ به إجراءاتك وتختار فيه كلمةَ مرورك، ويُبلَّغ المقبولُ '
             + 'بموضع العمل وتفصيله حينئذٍ.'),
           h('p.small.muted', 'ولا يلزمك الآن شيءٌ آخر، ولم نسألك كلمةَ مرور.'),
-          up ? null : h('p.small.muted',
-            'ولم تُرفَع صورةُ الهوية بعد، فارفعها عند أوّل دخولٍ لك — الشاشةُ تنتظرها.'),
+          up ? null : h('div.form-errors', { role: 'alert' },
+            h('b', '⚠ لم تُرفَعْ صورةُ هويتك.'),
+            h('p.small', 'والطلبُ لا يكتمل بغيرها. أعِدِ المحاولةَ بعد قليلٍ '
+              + 'بصورةٍ أصغرَ حجمًا، فإن تعذَّر فراسِلْنا.')),
           h('a.btn', { href: '/login' }, 'صفحةُ الدخول')));
       } catch (err) { showErrors(errs, [err.message]); }
     });
@@ -239,8 +284,8 @@ export async function register(ctx) {
       h('label.field', req('مدينةُ الإقامة'), f.residence),
       h('label.field', req('اللغةُ الأمّ'), f.native_lang),
       h('label.field', req('المؤهَّلُ العلميُّ والتخصُّص'), f.qualification),
-      h('label.field', req('العملُ الحاليُّ وجهتُه'),
-        h('small', 'ومن لا عملَ له فليكتبْ: لا يوجد'), f.occupation),
+      h('label.field', req('المهنةُ الحاليّة'), f.job),
+      detailBox,
       h('label.field', req('رقمُ الهوية الوطنية أو الإقامة'),
         h('small', 'عشرةُ أرقام — بيانٌ أساسيٌّ لا يُعدَّل لاحقًا'), f.national_id)),
     h('label.field', req('صورةُ الهوية الوطنية أو الإقامة'),
